@@ -52,6 +52,28 @@ export async function PATCH(
       ? Math.max(1, Number(body.estimatedMinutes))
       : null;
   }
+  if (body?.notes !== undefined) {
+    updates.notes = body.notes ? String(body.notes) : null;
+  }
+  if (body?.stoppedAt !== undefined) {
+    updates.stoppedAt = body.stoppedAt ? String(body.stoppedAt).trim() : null;
+  }
+  if (body?.deferredDate !== undefined) {
+    updates.deferredDate = body.deferredDate ? String(body.deferredDate) : null;
+  }
+
+  if (body?.moveToLater) {
+    const siblings = db
+      .select()
+      .from(roadmapItems)
+      .where(eq(roadmapItems.topicId, existing.topicId))
+      .all();
+    const maxOrder = siblings.reduce(
+      (max, s) => (s.orderIndex > max ? s.orderIndex : max),
+      0
+    );
+    updates.orderIndex = maxOrder + 1;
+  }
 
   const nextStatus = body?.status as RoadmapStatus | undefined;
   if (nextStatus && ["todo", "in_progress", "done"].includes(nextStatus)) {

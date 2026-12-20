@@ -6,15 +6,19 @@ import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import type { SessionRoadmapItem, TodaySessionPlan } from "@/lib/engine/session";
 import type { WinItem } from "@/lib/stats";
-import { RidgeProfile } from "./RidgeProfile";
+import { daysBetween } from "@/lib/date";
+import { LivingSky, type SkyMilestoneFlag } from "./LivingSky";
 import { CardReviewer } from "./CardReviewer";
 import { ItemRevisionReviewer } from "./ItemRevisionReviewer";
 import { AimlessDrawer } from "./AimlessDrawer";
 import { DidItStickModal } from "./DidItStickModal";
+import { FocusMode } from "./FocusMode";
+import { CompletionMoment } from "./CompletionMoment";
 import { SegmentedControl } from "./ui/SegmentedControl";
 import { Button } from "./ui/Button";
 import { Input } from "./ui/Input";
 import { ListRow } from "./ui/ListRow";
+import { useUndoToast } from "./UndoToast";
 
 interface TodaySessionProps {
   greeting: string;
@@ -22,6 +26,7 @@ interface TodaySessionProps {
   loggedMinutesToday: number;
   overallReadinessPct: number;
   nextWaypoint: string | null;
+  milestones: SkyMilestoneFlag[];
   plan: TodaySessionPlan;
   proofTotals: {
     problemsSolved: number;
@@ -39,21 +44,44 @@ export function TodaySession({
   loggedMinutesToday,
   overallReadinessPct,
   nextWaypoint,
+  milestones,
   plan,
   proofTotals,
   recentWins,
 }: TodaySessionProps) {
   const router = useRouter();
+  const { showToast } = useUndoToast();
   const [selectedTier, setSelectedTier] = useState<
     "floor" | "standard" | "stretch"
   >("floor");
   const [completing, setCompleting] = useState(false);
   const [note, setNote] = useState("");
-  const [completedTierNow, setCompletedTierNow] = useState<
-    "none" | "floor" | "standard" | "stretch"
-  >(plan.todayCompletedTier);
+  const [sunNudge, setSunNudge] = useState(false);
   const [aimlessOpen, setAimlessOpen] = useState(false);
   const [stickItem, setStickItem] = useState<SessionRoadmapItem | null>(null);
+  const [focusItem, setFocusItem] = useState<SessionRoadmapItem | null>(null);
+  const [cardsReviewedCount, setCardsReviewedCount] = useState(0);
+  const [itemsDoneCount, setItemsDoneCount] = useState(0);
+  const [completionData, setCompletionData] = useState<{
+    minutes: number;
+    itemsDone: number;
+    cardsReviewed: number;
+  } | null>(null);
+  const [pendingFocusCompletion, setPendingFocusCompletion] = useState<
+    number | null
+  >(null);
+
+  // Target date gentle countdown lines
+  const countdownLines: string[] = [];
+  if (plan.targetApplyDate) {
+    const d = daysBetween(plan.today, plan.targetApplyDate);
+    if (d > 0) countdownLines.push(`Applications start in ${d} days`);
+    else if (d === 0) countdownLines.push("Target to start applying is today");
+  }
+  if (plan.targetReadyDate) {
+    const d = daysBetween(plan.today, plan.targetReadyDate);
+    if (d > 0) countdownLines.push(`Job-ready target in ${d} days`);
+  }
 
   async function completeTier(tier: "floor" | "standard" | "stretch") {
     setCompleting(true);
@@ -69,8 +97,13 @@ export function TodaySession({
         }),
       });
       if (res.ok) {
-        setCompletedTierNow(tier);
+        setSunNudge(true);
         setNote("");
+        setCompletionData({
+          minutes: defaultMins,
+          itemsDone: itemsDoneCount,
+          cardsReviewed: cardsReviewedCount,
+        });
         router.refresh();
       }
     } finally {
@@ -80,7 +113,8 @@ export function TodaySession({
 
   async function markItemStatus(
     item: SessionRoadmapItem,
-    status: "in_progress" | "done"
+    status: "in_progress" | "done",
+    elapsedMinutes?: number
   ) {
     await fetch(`/api/roadmap/items/${item.id}`, {
       method: "PATCH",
@@ -88,9 +122,93 @@ export function TodaySession({
       body: JSON.stringify({ status }),
     });
     if (status === "done") {
+      setItemsDoneCount((c) => c + 1);
+      if (elapsedMinutes) {
+        setPendingFocusCompletion(elapsedMinutes);
+      }
       setStickItem(item);
     }
     router.refresh();
+  }
+
+  async function handleNotToday(item: SessionRoadmapItem) {
+    const previousDeferred = item.deferredDate;
+    await fetch(`/api/roadmap/items/${item.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ deferredDate: plan.today }),
+    });
+    router.refresh();
+    showToast("Moved to the end of today's queue", async () => {
+      await fetch(`/api/roadmap/items/${item.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ deferredDate: previousDeferred }),
+      });
+      router.refresh();
+    });
+  }
+
+  async function handleTakeRestDay() {
+    await fetch("/api/settings", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        pauseStartDate: plan.today,
+        pauseEndDate: plan.today,
+      }),
+    });
+    showToast("Rest day saved. Nothing is due today.");
+    router.refresh();
+  }
+
+  async function handleEndPause() {
+    await fetch("/api/settings", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pauseStartDate: null, pauseEndDate: null }),
+    });
+    router.refresh();
+  }
+
+  async function handleActivateNextTopic(topicId: number, oldTopicId?: number) {
+    if (oldTopicId) {
+      await fetch(`/api/roadmap/topics/${oldTopicId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isActive: false }),
+      });
+    }
+    const res = await fetch(`/api/roadmap/topics/${topicId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ isActive: true }),
+    });
+    if (!res.ok) {
+      const d = await res.json().catch(() => ({}));
+      showToast(d.error || "Pause an active topic first.");
+    } else {
+      showToast("Topic activated for Today");
+    }
+    router.refresh();
+  }
+
+  async function handleFocusDone(item: SessionRoadmapItem, elapsedMin: number) {
+    setFocusItem(null);
+    await markItemStatus(item, "done", elapsedMin);
+  }
+
+  function handleStickClose() {
+    setStickItem(null);
+    if (pendingFocusCompletion !== null) {
+      setSunNudge(true);
+      setCompletionData({
+        minutes: pendingFocusCompletion,
+        itemsDone: Math.max(1, itemsDoneCount),
+        cardsReviewed: cardsReviewedCount,
+      });
+      setPendingFocusCompletion(null);
+    }
   }
 
   // Empty roadmap & nothing due
@@ -101,16 +219,14 @@ export function TodaySession({
   ) {
     return (
       <div className="space-y-8">
-        <header className="rounded-[var(--radius-lg)] bg-[var(--surface)] border border-[var(--hairline)] p-5 space-y-1">
-          <h1 className="text-2xl sm:text-[28px] font-semibold text-[var(--ink)]">
-            {greeting}
-          </h1>
-          <p className="text-sm text-[var(--ink-muted)] tabular-nums">
-            {activeDaysLast30} active days in the last 30
-          </p>
-        </header>
-
-        <RidgeProfile altitudePct={overallReadinessPct} nextWaypoint={null} />
+        <LivingSky
+          readinessPct={overallReadinessPct}
+          activeDaysLast30={activeDaysLast30}
+          loggedMinutesToday={loggedMinutesToday}
+          greeting={greeting}
+          nextWaypoint={null}
+          milestones={milestones}
+        />
 
         <section className="rounded-[var(--radius-lg)] bg-[var(--surface)] border border-[var(--hairline)] p-6 space-y-4">
           <div className="space-y-1.5 measure">
@@ -133,18 +249,54 @@ export function TodaySession({
     );
   }
 
-  // Comeback Mode: calm 15-minute restart, softened highlight accent
+  // Rest day / Pause mode
+  if (plan.isPaused) {
+    return (
+      <div className="space-y-6">
+        <LivingSky
+          readinessPct={overallReadinessPct}
+          activeDaysLast30={activeDaysLast30}
+          loggedMinutesToday={loggedMinutesToday}
+          greeting={greeting}
+          nextWaypoint={null}
+          milestones={milestones}
+          isComebackMode
+        />
+        <section className="rounded-[var(--radius-lg)] bg-[var(--surface)] border border-[var(--hairline)] p-6 space-y-3">
+          <h2 className="text-lg font-semibold text-[var(--ink)]">
+            Resting{plan.pauseEndDate ? ` through ${plan.pauseEndDate}` : ""}
+          </h2>
+          <p className="text-sm text-[var(--ink-muted)] measure">
+            Nothing is due while you are paused. Your active-days count stays
+            unchanged and revisions shift forward.
+          </p>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={handleEndPause}
+          >
+            Resume today
+          </Button>
+        </section>
+      </div>
+    );
+  }
+
+  // Comeback Mode: soft dawn haze, calm copy
   if (plan.isComebackMode) {
     return (
       <div className="space-y-6">
-        <section className="rounded-[var(--radius-lg)] bg-[var(--surface)] border border-[var(--hairline)] border-l-4 border-l-[var(--highlight-calm)] p-6 space-y-1.5">
-          <h1 className="text-2xl font-semibold text-[var(--ink)]">
-            Welcome back. Here is a 15-minute restart.
-          </h1>
-          <p className="text-sm text-[var(--ink-muted)] measure">
-            Start with one light step. Completing it marks today active.
-          </p>
-        </section>
+        <LivingSky
+          readinessPct={overallReadinessPct}
+          activeDaysLast30={activeDaysLast30}
+          loggedMinutesToday={loggedMinutesToday}
+          greeting={greeting}
+          nextWaypoint={nextWaypoint}
+          milestones={milestones}
+          isComebackMode
+          sunNudge={sunNudge}
+        />
 
         <section className="space-y-2">
           <ItemRevisionReviewer revisions={plan.floor.revisions} hideCount />
@@ -153,7 +305,13 @@ export function TodaySession({
           )}
 
           {plan.floor.items.map((item) => (
-            <RoadmapRow key={item.id} item={item} onStatus={markItemStatus} />
+            <RoadmapRow
+              key={item.id}
+              item={item}
+              onFocus={setFocusItem}
+              onStatus={markItemStatus}
+              onNotToday={handleNotToday}
+            />
           ))}
         </section>
 
@@ -175,9 +333,18 @@ export function TodaySession({
           </Button>
         </div>
 
+        <FocusMode
+          item={focusItem}
+          onBack={() => {
+            setFocusItem(null);
+            router.refresh();
+          }}
+          onDone={handleFocusDone}
+        />
+
         <DidItStickModal
           open={stickItem !== null}
-          onClose={() => setStickItem(null)}
+          onClose={handleStickClose}
           item={stickItem}
         />
       </div>
@@ -198,35 +365,45 @@ export function TodaySession({
       : plan.stretch.items;
 
   return (
-    <div className="space-y-7">
-      {/* Today Header Block (surface + one bold Sunrise accent bar) */}
-      <header className="rounded-[var(--radius-lg)] bg-[var(--surface)] border border-[var(--hairline)] p-5 flex items-start justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="text-2xl sm:text-[28px] font-semibold text-[var(--ink)]">
-            {greeting}
-          </h1>
-          <p className="text-sm text-[var(--ink-muted)] tabular-nums">
-            {activeDaysLast30} active days in the last 30
-            {loggedMinutesToday > 0
-              ? `, ${loggedMinutesToday} minutes logged today`
-              : ""}
-            {completedTierNow !== "none"
-              ? `, ${completedTierNow} session logged`
-              : ""}
-          </p>
-        </div>
-        {(completedTierNow !== "none" || loggedMinutesToday > 0) && (
-          <span className="inline-flex items-center px-2.5 py-1 rounded-[var(--radius-sm)] bg-[var(--highlight)] text-[var(--ink-on-accent)] text-xs font-semibold shrink-0">
-            Active today
-          </span>
-        )}
-      </header>
-
-      {/* Ridge Profile */}
-      <RidgeProfile
-        altitudePct={overallReadinessPct}
+    <div className="space-y-6">
+      <LivingSky
+        readinessPct={overallReadinessPct}
+        activeDaysLast30={activeDaysLast30}
+        loggedMinutesToday={loggedMinutesToday}
+        greeting={greeting}
         nextWaypoint={nextWaypoint}
+        milestones={milestones}
+        sunNudge={sunNudge}
       />
+
+      {countdownLines.length > 0 && (
+        <p className="text-xs text-[var(--ink-muted)] tabular-nums">
+          {countdownLines.join(", ")}
+        </p>
+      )}
+
+      {/* Gentle suggestion when an active topic is finished */}
+      {plan.completedActiveTopic && plan.suggestedNextTopic && (
+        <section className="rounded-[var(--radius-lg)] bg-[var(--surface)] border border-[var(--hairline)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <p className="text-sm text-[var(--ink)] measure">
+            All items in {plan.completedActiveTopic.name} are done. Consider
+            activating {plan.suggestedNextTopic.name} next.
+          </p>
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            onClick={() =>
+              handleActivateNextTopic(
+                plan.suggestedNextTopic!.id,
+                plan.completedActiveTopic!.id
+              )
+            }
+          >
+            Activate {plan.suggestedNextTopic.name}
+          </Button>
+        </section>
+      )}
 
       {/* Empty items helper when topics exist */}
       {plan.stretch.items.length === 0 &&
@@ -294,7 +471,10 @@ export function TodaySession({
                 Open full review
               </Link>
             </div>
-            <CardReviewer cards={currentCards} />
+            <CardReviewer
+              cards={currentCards}
+              onCardGraded={() => setCardsReviewedCount((c) => c + 1)}
+            />
           </section>
         )}
 
@@ -323,7 +503,9 @@ export function TodaySession({
                 <RoadmapRow
                   key={item.id}
                   item={item}
+                  onFocus={setFocusItem}
                   onStatus={markItemStatus}
+                  onNotToday={handleNotToday}
                 />
               ))}
             </div>
@@ -337,7 +519,9 @@ export function TodaySession({
             </h2>
             <RoadmapRow
               item={plan.stretch.projectItem}
+              onFocus={setFocusItem}
               onStatus={markItemStatus}
+              onNotToday={handleNotToday}
             />
           </section>
         )}
@@ -362,13 +546,21 @@ export function TodaySession({
         </section>
       </div>
 
-      <div className="pt-2">
+      <div className="pt-2 flex flex-wrap items-center gap-6">
         <button
           type="button"
           onClick={() => setAimlessOpen(true)}
           className="min-h-[44px] text-sm text-[var(--ink-muted)] hover:text-[var(--ink)] underline-offset-4 hover:underline"
         >
-          Feeling aimless? Open Proof Wall
+          Rough day
+        </button>
+
+        <button
+          type="button"
+          onClick={handleTakeRestDay}
+          className="min-h-[44px] text-sm text-[var(--ink-muted)] hover:text-[var(--ink)] underline-offset-4 hover:underline"
+        >
+          Take a rest day
         </button>
       </div>
 
@@ -380,10 +572,27 @@ export function TodaySession({
         recentWins={recentWins}
       />
 
+      <FocusMode
+        item={focusItem}
+        onBack={() => {
+          setFocusItem(null);
+          router.refresh();
+        }}
+        onDone={handleFocusDone}
+      />
+
       <DidItStickModal
         open={stickItem !== null}
-        onClose={() => setStickItem(null)}
+        onClose={handleStickClose}
         item={stickItem}
+      />
+
+      <CompletionMoment
+        open={completionData !== null}
+        onClose={() => setCompletionData(null)}
+        minutes={completionData?.minutes ?? 15}
+        itemsDone={completionData?.itemsDone ?? 0}
+        cardsReviewed={completionData?.cardsReviewed ?? 0}
       />
     </div>
   );
@@ -391,10 +600,14 @@ export function TodaySession({
 
 function RoadmapRow({
   item,
+  onFocus,
   onStatus,
+  onNotToday,
 }: {
   item: SessionRoadmapItem;
+  onFocus?: (item: SessionRoadmapItem) => void;
   onStatus: (item: SessionRoadmapItem, status: "in_progress" | "done") => void;
+  onNotToday?: (item: SessionRoadmapItem) => void;
 }) {
   const metaParts = [
     item.topicName,
@@ -405,12 +618,27 @@ function RoadmapRow({
   return (
     <ListRow className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
       <div className="space-y-0.5 min-w-0">
-        <div className="text-base font-medium text-[var(--ink)]">
-          {item.title}
-        </div>
+        {onFocus ? (
+          <button
+            type="button"
+            onClick={() => onFocus(item)}
+            className="text-left text-base font-medium text-[var(--ink)] hover:text-[var(--primary-text)] transition-colors"
+          >
+            {item.title}
+          </button>
+        ) : (
+          <div className="text-base font-medium text-[var(--ink)]">
+            {item.title}
+          </div>
+        )}
         <div className="text-xs text-[var(--ink-muted)]">
           {metaParts.join(", ")}
         </div>
+        {item.stoppedAt && item.status === "in_progress" && (
+          <div className="text-xs text-[var(--ink)]">
+            Stopped at: {item.stoppedAt}
+          </div>
+        )}
         {item.resourceName && (
           <div className="text-xs text-[var(--primary-text)] pt-0.5">
             {item.resourceUrl ? (
@@ -430,7 +658,17 @@ function RoadmapRow({
         )}
       </div>
 
-      <div className="flex items-center gap-2 shrink-0">
+      <div className="flex flex-wrap items-center gap-2 shrink-0">
+        {onNotToday && (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            onClick={() => onNotToday(item)}
+          >
+            Not today
+          </Button>
+        )}
         <Button
           type="button"
           size="sm"

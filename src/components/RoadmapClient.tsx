@@ -24,6 +24,7 @@ import { Button } from "./ui/Button";
 import { Input, Select, Textarea } from "./ui/Input";
 import { ListRow } from "./ui/ListRow";
 import { Sheet } from "./ui/Sheet";
+import { useUndoToast } from "./UndoToast";
 
 export interface RoadmapTopicDTO {
   id: number;
@@ -31,6 +32,7 @@ export interface RoadmapTopicDTO {
   category: Category;
   parentTopicId: number | null;
   orderIndex: number;
+  isActive: boolean;
   masteryLevel: number;
   weight: number;
 }
@@ -45,6 +47,9 @@ export interface RoadmapItemDTO {
   orderIndex: number;
   status: RoadmapStatus;
   estimatedMinutes: number | null;
+  notes: string | null;
+  stoppedAt: string | null;
+  deferredDate: string | null;
 }
 
 interface RoadmapClientProps {
@@ -57,14 +62,18 @@ export function RoadmapClient({
   initialItems,
 }: RoadmapClientProps) {
   const router = useRouter();
+  const { showToast } = useUndoToast();
   const [topics, setTopics] = useState<RoadmapTopicDTO[]>(initialTopics);
   const [items, setItems] = useState<RoadmapItemDTO[]>(initialItems);
 
   const [categoryFilter, setCategoryFilter] = useState<"All" | Category>("All");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [activeWarning, setActiveWarning] = useState<string | null>(null);
   const [collapsedTopics, setCollapsedTopics] = useState<Set<number>>(
     () => new Set()
   );
 
+  // Existing Reset button stays completely intact
   const [confirmReset, setConfirmReset] = useState(false);
   const [resetting, setResetting] = useState(false);
 
@@ -91,6 +100,8 @@ export function RoadmapClient({
   const [editItemUrl, setEditItemUrl] = useState("");
   const [editItemType, setEditItemType] = useState<RoadmapItemType>("learn");
   const [editItemMin, setEditItemMin] = useState<string>("");
+  const [editItemNotes, setEditItemNotes] = useState<string>("");
+  const [editItemStoppedAt, setEditItemStoppedAt] = useState<string>("");
 
   const [bulkOpen, setBulkOpen] = useState(false);
   const [bulkText, setBulkText] = useState("");
@@ -102,11 +113,28 @@ export function RoadmapClient({
   const [stickItem, setStickItem] = useState<RoadmapItemDTO | null>(null);
 
   const parsedPreview = useMemo(() => parseBulkRoadmap(bulkText), [bulkText]);
+  const activeTopics = useMemo(
+    () => topics.filter((t) => t.isActive),
+    [topics]
+  );
 
   const visibleTopics = useMemo(() => {
-    if (categoryFilter === "All") return topics;
-    return topics.filter((t) => t.category === categoryFilter);
-  }, [topics, categoryFilter]);
+    const q = searchQuery.trim().toLowerCase();
+    return topics.filter((t) => {
+      if (categoryFilter !== "All" && t.category !== categoryFilter) {
+        return false;
+      }
+      if (!q) return true;
+      if (t.name.toLowerCase().includes(q)) return true;
+      return items.some(
+        (i) =>
+          i.topicId === t.id &&
+          (i.title.toLowerCase().includes(q) ||
+            (i.notes ?? "").toLowerCase().includes(q) ||
+            (i.resourceName ?? "").toLowerCase().includes(q))
+      );
+    });
+  }, [topics, items, categoryFilter, searchQuery]);
 
   function toggleCollapse(topicId: number) {
     setCollapsedTopics((prev) => {
@@ -123,6 +151,32 @@ export function RoadmapClient({
     setTopics(data.topics ?? []);
     setItems(data.items ?? []);
     router.refresh();
+  }
+
+  async function handleToggleActiveTopic(topic: RoadmapTopicDTO) {
+    setActiveWarning(null);
+    const nextActive = !topic.isActive;
+    const res = await fetch(`/api/roadmap/topics/${topic.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ isActive: nextActive }),
+    });
+    if (res.status === 409) {
+      const data = await res.json().catch(() => ({}));
+      setActiveWarning(
+        data.error ||
+          "You already have 3 active topics. Pause one first before activating another."
+      );
+      return;
+    }
+    if (res.ok) {
+      setTopics((prev) =>
+        prev.map((t) =>
+          t.id === topic.id ? { ...t, isActive: nextActive } : t
+        )
+      );
+      router.refresh();
+    }
   }
 
   async function handleApplyTemplate() {
@@ -175,6 +229,7 @@ export function RoadmapClient({
       setEditingTopicId(null);
       return;
     }
+    const prevTopic = topics.find((t) => t.id === topicId);
     await fetch(`/api/roadmap/topics/${topicId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -182,11 +237,22 @@ export function RoadmapClient({
     });
     setEditingTopicId(null);
     await refreshRoadmap();
+    if (prevTopic) {
+      showToast("Topic renamed", async () => {
+        await fetch(`/api/roadmap/topics/${topicId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: prevTopic.name }),
+        });
+        await refreshRoadmap();
+      });
+    }
   }
 
   async function handleDeleteTopic(topicId: number) {
     await fetch(`/api/roadmap/topics/${topicId}`, { method: "DELETE" });
     await refreshRoadmap();
+    showToast("Topic deleted");
   }
 
   async function handleCreateItem(e: React.FormEvent, topicId: number) {
@@ -219,11 +285,14 @@ export function RoadmapClient({
     setEditItemUrl(item.resourceUrl ?? "");
     setEditItemType(item.type);
     setEditItemMin(item.estimatedMinutes ? String(item.estimatedMinutes) : "");
+    setEditItemNotes(item.notes ?? "");
+    setEditItemStoppedAt(item.stoppedAt ?? "");
   }
 
   async function handleSaveItemEdit(e: React.FormEvent, itemId: number) {
     e.preventDefault();
     if (!editItemTitle.trim()) return;
+    const prev = items.find((i) => i.id === itemId);
     await fetch(`/api/roadmap/items/${itemId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -233,10 +302,40 @@ export function RoadmapClient({
         resourceUrl: editItemUrl || null,
         type: editItemType,
         estimatedMinutes: editItemMin ? Number(editItemMin) : null,
+        notes: editItemNotes || null,
+        stoppedAt: editItemStoppedAt || null,
       }),
     });
     setEditingItemId(null);
     await refreshRoadmap();
+    if (prev) {
+      showToast("Item updated", async () => {
+        await fetch(`/api/roadmap/items/${itemId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            title: prev.title,
+            resourceName: prev.resourceName,
+            resourceUrl: prev.resourceUrl,
+            type: prev.type,
+            estimatedMinutes: prev.estimatedMinutes,
+            notes: prev.notes,
+            stoppedAt: prev.stoppedAt,
+          }),
+        });
+        await refreshRoadmap();
+      });
+    }
+  }
+
+  async function handleMoveItemLater(item: RoadmapItemDTO) {
+    await fetch(`/api/roadmap/items/${item.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ moveToLater: true }),
+    });
+    await refreshRoadmap();
+    showToast("Moved down the roadmap");
   }
 
   async function handleSetStatus(
@@ -257,9 +356,25 @@ export function RoadmapClient({
     router.refresh();
   }
 
-  async function handleDeleteItem(itemId: number) {
-    await fetch(`/api/roadmap/items/${itemId}`, { method: "DELETE" });
+  async function handleDeleteItem(item: RoadmapItemDTO) {
+    await fetch(`/api/roadmap/items/${item.id}`, { method: "DELETE" });
     await refreshRoadmap();
+    showToast("Item deleted", async () => {
+      await fetch("/api/roadmap", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "create_item",
+          topicId: item.topicId,
+          title: item.title,
+          resourceName: item.resourceName,
+          resourceUrl: item.resourceUrl,
+          type: item.type,
+          estimatedMinutes: item.estimatedMinutes,
+        }),
+      });
+      await refreshRoadmap();
+    });
   }
 
   async function moveTopic(topicId: number, direction: -1 | 1) {
@@ -410,7 +525,41 @@ export function RoadmapClient({
         </div>
       </header>
 
-      {/* Reset Confirmation */}
+      {/* Active Topics Chips (max 3) */}
+      {topics.length > 0 && (
+        <section className="space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-medium text-[var(--ink-muted)]">
+              Active for Today ({activeTopics.length} of 3):
+            </span>
+            {activeTopics.length === 0 ? (
+              <span className="text-xs text-[var(--ink-muted)]">
+                Toggle Active on up to 3 topics below.
+              </span>
+            ) : (
+              activeTopics.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => handleToggleActiveTopic(t)}
+                  className="min-h-[34px] px-3 rounded-full bg-[var(--primary)] text-[var(--ink-on-accent)] text-xs font-semibold inline-flex items-center gap-1.5"
+                >
+                  <span>{t.name}</span>
+                  <span className="opacity-70">×</span>
+                </button>
+              ))
+            )}
+          </div>
+
+          {activeWarning && (
+            <p className="text-xs text-[var(--ink)] bg-[var(--attention-soft)] border border-[var(--attention)] rounded-[var(--radius-sm)] px-3 py-2">
+              {activeWarning}
+            </p>
+          )}
+        </section>
+      )}
+
+      {/* Existing Reset Confirmation (kept unchanged) */}
       {confirmReset && (
         <section className="rounded-[var(--radius-lg)] bg-[var(--attention-soft)] border border-[var(--attention)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="measure">
@@ -496,41 +645,51 @@ export function RoadmapClient({
         </form>
       )}
 
-      {/* Category Filter & Collapse Controls */}
+      {/* Search + Category Filter */}
       {topics.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {(["All", ...CATEGORIES] as const).map((cat) => (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => setCategoryFilter(cat)}
-                className={`min-h-[38px] px-3 rounded-[var(--radius-sm)] text-xs font-medium border transition-colors ${
-                  categoryFilter === cat
-                    ? "border-[var(--primary)] bg-[var(--primary)] text-[var(--ink-on-accent)] font-semibold"
-                    : "border-[var(--hairline)] bg-[var(--surface)] text-[var(--ink-muted)] hover:text-[var(--ink)]"
-                }`}
-              >
-                {cat}
-              </button>
-            ))}
-          </div>
+        <div className="space-y-2.5">
+          <Input
+            type="search"
+            placeholder="Search topics, items, resources, or notes"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(["All", ...CATEGORIES] as const).map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setCategoryFilter(cat)}
+                  className={`min-h-[38px] px-3 rounded-[var(--radius-sm)] text-xs font-medium border transition-colors ${
+                    categoryFilter === cat
+                      ? "border-[var(--primary)] bg-[var(--primary)] text-[var(--ink-on-accent)] font-semibold"
+                      : "border-[var(--hairline)] bg-[var(--surface)] text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                  }`}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
 
-          <div className="flex items-center gap-3 text-xs text-[var(--ink-muted)]">
-            <button
-              type="button"
-              onClick={() => setCollapsedTopics(new Set())}
-              className="min-h-[38px] hover:text-[var(--ink)]"
-            >
-              Expand all
-            </button>
-            <button
-              type="button"
-              onClick={() => setCollapsedTopics(new Set(topics.map((t) => t.id)))}
-              className="min-h-[38px] hover:text-[var(--ink)]"
-            >
-              Collapse all
-            </button>
+            <div className="flex items-center gap-3 text-xs text-[var(--ink-muted)]">
+              <button
+                type="button"
+                onClick={() => setCollapsedTopics(new Set())}
+                className="min-h-[38px] hover:text-[var(--ink)]"
+              >
+                Expand all
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setCollapsedTopics(new Set(topics.map((t) => t.id)))
+                }
+                className="min-h-[38px] hover:text-[var(--ink)]"
+              >
+                Collapse all
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -574,9 +733,22 @@ export function RoadmapClient({
       ) : (
         <div className="space-y-6">
           {visibleTopics.map((topic) => {
-            const topicItems = items.filter((i) => i.topicId === topic.id);
-            const doneCount = topicItems.filter(
-              (i) => i.status === "done"
+            const q = searchQuery.trim().toLowerCase();
+            const topicItems = items
+              .filter((i) => i.topicId === topic.id)
+              .filter(
+                (i) =>
+                  !q ||
+                  topic.name.toLowerCase().includes(q) ||
+                  i.title.toLowerCase().includes(q) ||
+                  (i.notes ?? "").toLowerCase().includes(q) ||
+                  (i.resourceName ?? "").toLowerCase().includes(q)
+              );
+            const doneCount = items.filter(
+              (i) => i.topicId === topic.id && i.status === "done"
+            ).length;
+            const totalCount = items.filter(
+              (i) => i.topicId === topic.id
             ).length;
             const isNested = topic.parentTopicId !== null;
             const isCollapsed = collapsedTopics.has(topic.id);
@@ -594,7 +766,6 @@ export function RoadmapClient({
                     : ""
                 }`}
               >
-                {/* Topic Header Row */}
                 <div className="flex items-center justify-between gap-2 py-2 border-b border-[var(--hairline)]">
                   <div className="flex items-center gap-1.5 min-w-0">
                     <GripVertical className="w-4 h-4 text-[var(--ink-muted)] shrink-0 cursor-grab" />
@@ -642,20 +813,28 @@ export function RoadmapClient({
                         </h2>
                         <p className="text-xs text-[var(--ink-muted)] tabular-nums">
                           {topic.category},{" "}
-                          {topicItems.length === 0
+                          {totalCount === 0
                             ? "0 items"
-                            : `${doneCount} of ${topicItems.length} done`}
+                            : `${doneCount} of ${totalCount} done`}
                         </p>
                       </button>
                     )}
                   </div>
 
-                  <div className="flex items-center gap-0.5 shrink-0">
+                  <div className="flex items-center gap-1 shrink-0">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={topic.isActive ? "primary" : "secondary"}
+                      onClick={() => handleToggleActiveTopic(topic)}
+                    >
+                      {topic.isActive ? "Active" : "Set active"}
+                    </Button>
                     <button
                       type="button"
                       onClick={() => moveTopic(topic.id, -1)}
                       aria-label="Move topic up"
-                      className="min-w-[36px] min-h-[36px] inline-flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                      className="min-w-[34px] min-h-[34px] inline-flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink)]"
                     >
                       <ArrowUp className="w-3.5 h-3.5" />
                     </button>
@@ -663,7 +842,7 @@ export function RoadmapClient({
                       type="button"
                       onClick={() => moveTopic(topic.id, 1)}
                       aria-label="Move topic down"
-                      className="min-w-[36px] min-h-[36px] inline-flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                      className="min-w-[34px] min-h-[34px] inline-flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink)]"
                     >
                       <ArrowDown className="w-3.5 h-3.5" />
                     </button>
@@ -674,7 +853,7 @@ export function RoadmapClient({
                         setEditTopicName(topic.name);
                       }}
                       aria-label="Rename topic"
-                      className="min-w-[36px] min-h-[36px] inline-flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                      className="min-w-[34px] min-h-[34px] inline-flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink)]"
                     >
                       <Edit3 className="w-3.5 h-3.5" />
                     </button>
@@ -682,7 +861,7 @@ export function RoadmapClient({
                       type="button"
                       onClick={() => handleDeleteTopic(topic.id)}
                       aria-label="Delete topic"
-                      className="min-w-[36px] min-h-[36px] inline-flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--primary-text)]"
+                      className="min-w-[34px] min-h-[34px] inline-flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--primary-text)]"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -744,6 +923,20 @@ export function RoadmapClient({
                               placeholder="Minutes"
                             />
                           </div>
+                          <Input
+                            type="text"
+                            value={editItemStoppedAt}
+                            onChange={(e) =>
+                              setEditItemStoppedAt(e.target.value)
+                            }
+                            placeholder="Stopped at (e.g. lecture 7, 14:20)"
+                          />
+                          <Textarea
+                            rows={2}
+                            value={editItemNotes}
+                            onChange={(e) => setEditItemNotes(e.target.value)}
+                            placeholder="Notes (timestamps, links, reminders)"
+                          />
                           <div className="flex justify-end gap-2">
                             <Button
                               type="button"
@@ -796,6 +989,16 @@ export function RoadmapClient({
                                   ? `, ${item.resourceName}`
                                   : ""}
                               </div>
+                              {item.stoppedAt && (
+                                <div className="text-xs text-[var(--ink)] mt-0.5">
+                                  Stopped at: {item.stoppedAt}
+                                </div>
+                              )}
+                              {item.notes && (
+                                <div className="text-xs text-[var(--ink-muted)] mt-0.5 measure">
+                                  {item.notes}
+                                </div>
+                              )}
                               {item.resourceUrl && (
                                 <a
                                   href={item.resourceUrl}
@@ -810,7 +1013,7 @@ export function RoadmapClient({
                             </div>
                           </div>
 
-                          <div className="flex items-center gap-1 self-end sm:self-center shrink-0">
+                          <div className="flex flex-wrap items-center gap-1 self-end sm:self-center shrink-0">
                             <Button
                               type="button"
                               size="sm"
@@ -837,7 +1040,9 @@ export function RoadmapClient({
                               type="button"
                               size="sm"
                               variant={
-                                item.status === "done" ? "mastered" : "secondary"
+                                item.status === "done"
+                                  ? "mastered"
+                                  : "secondary"
                               }
                               onClick={() =>
                                 handleSetStatus(
@@ -847,6 +1052,15 @@ export function RoadmapClient({
                               }
                             >
                               Done
+                            </Button>
+
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => handleMoveItemLater(item)}
+                            >
+                              Move to later
                             </Button>
 
                             <button
@@ -875,7 +1089,7 @@ export function RoadmapClient({
                             </button>
                             <button
                               type="button"
-                              onClick={() => handleDeleteItem(item.id)}
+                              onClick={() => handleDeleteItem(item)}
                               aria-label="Delete item"
                               className="min-w-[34px] min-h-[34px] inline-flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--primary-text)]"
                             >

@@ -64,6 +64,7 @@ export function ensureTablesExist() {
       category TEXT NOT NULL DEFAULT 'DSA',
       parent_topic_id INTEGER,
       order_index INTEGER NOT NULL DEFAULT 0,
+      is_active INTEGER NOT NULL DEFAULT 0,
       mastery_level INTEGER NOT NULL DEFAULT 0,
       weight INTEGER NOT NULL DEFAULT 3,
       last_practiced_at TEXT,
@@ -87,6 +88,9 @@ export function ensureTablesExist() {
       order_index INTEGER NOT NULL DEFAULT 0,
       status TEXT NOT NULL DEFAULT 'todo',
       estimated_minutes INTEGER,
+      notes TEXT,
+      stopped_at TEXT,
+      deferred_date TEXT,
       completed_at TEXT
     );
     CREATE TABLE IF NOT EXISTS revision_schedules (
@@ -192,16 +196,56 @@ export function ensureTablesExist() {
       user_id TEXT,
       daily_minutes_available INTEGER NOT NULL DEFAULT 60,
       weekly_application_target INTEGER NOT NULL DEFAULT 5,
-      current_phase TEXT NOT NULL DEFAULT 'foundation'
+      current_phase TEXT NOT NULL DEFAULT 'foundation',
+      theme TEXT NOT NULL DEFAULT 'system',
+      pause_start_date TEXT,
+      pause_end_date TEXT,
+      target_apply_date TEXT,
+      target_ready_date TEXT
     );
   `);
 
-  // Safe migration for existing DBs: add order_index to topics if missing
-  const cols = sqlite.pragma("table_info(topics)") as { name: string }[];
-  if (!cols.some((c) => c.name === "order_index")) {
+  // Safe migrations for existing DBs
+  const topicCols = sqlite.pragma("table_info(topics)") as { name: string }[];
+  if (!topicCols.some((c) => c.name === "order_index")) {
     sqlite.exec(
       "ALTER TABLE topics ADD COLUMN order_index INTEGER NOT NULL DEFAULT 0;"
     );
+  }
+  if (!topicCols.some((c) => c.name === "is_active")) {
+    sqlite.exec(
+      "ALTER TABLE topics ADD COLUMN is_active INTEGER NOT NULL DEFAULT 0;"
+    );
+  }
+
+  const itemCols = sqlite.pragma("table_info(roadmap_items)") as { name: string }[];
+  if (!itemCols.some((c) => c.name === "notes")) {
+    sqlite.exec("ALTER TABLE roadmap_items ADD COLUMN notes TEXT;");
+  }
+  if (!itemCols.some((c) => c.name === "stopped_at")) {
+    sqlite.exec("ALTER TABLE roadmap_items ADD COLUMN stopped_at TEXT;");
+  }
+  if (!itemCols.some((c) => c.name === "deferred_date")) {
+    sqlite.exec("ALTER TABLE roadmap_items ADD COLUMN deferred_date TEXT;");
+  }
+
+  const settingsCols = sqlite.pragma("table_info(settings)") as { name: string }[];
+  if (!settingsCols.some((c) => c.name === "theme")) {
+    sqlite.exec(
+      "ALTER TABLE settings ADD COLUMN theme TEXT NOT NULL DEFAULT 'system';"
+    );
+  }
+  if (!settingsCols.some((c) => c.name === "pause_start_date")) {
+    sqlite.exec("ALTER TABLE settings ADD COLUMN pause_start_date TEXT;");
+  }
+  if (!settingsCols.some((c) => c.name === "pause_end_date")) {
+    sqlite.exec("ALTER TABLE settings ADD COLUMN pause_end_date TEXT;");
+  }
+  if (!settingsCols.some((c) => c.name === "target_apply_date")) {
+    sqlite.exec("ALTER TABLE settings ADD COLUMN target_apply_date TEXT;");
+  }
+  if (!settingsCols.some((c) => c.name === "target_ready_date")) {
+    sqlite.exec("ALTER TABLE settings ADD COLUMN target_ready_date TEXT;");
   }
 
   // Ensure default settings row exists

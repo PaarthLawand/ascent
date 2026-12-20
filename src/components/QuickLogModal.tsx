@@ -31,13 +31,13 @@ export function QuickLogModal({ open, onClose }: QuickLogModalProps) {
   const [nextUp, setNextUp] = useState<ItemChoice[]>([]);
   const [allItems, setAllItems] = useState<ItemChoice[]>([]);
   const [topics, setTopics] = useState<TopicChoice[]>([]);
+  const [changingItem, setChangingItem] = useState(false);
   const [search, setSearch] = useState("");
   const [selectedItemId, setSelectedItemId] = useState<number | null>(null);
   const [customTitle, setCustomTitle] = useState("");
   const [topicId, setTopicId] = useState<string>("");
-  const [minutes, setMinutes] = useState<number>(20);
+  const [minutes, setMinutes] = useState<number>(30);
   const [activity, setActivity] = useState<LogActivity>("learned");
-  const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -45,21 +45,31 @@ export function QuickLogModal({ open, onClose }: QuickLogModalProps) {
   useEffect(() => {
     if (!open) return;
     setSearch("");
+    setChangingItem(false);
     setSavedMsg(null);
     setError(null);
     fetch("/api/logs")
       .then((r) => r.json())
       .then((d) => {
-        setNextUp(d.nextUp ?? []);
+        const nextList: ItemChoice[] = d.nextUp ?? [];
+        setNextUp(nextList);
         setAllItems(d.items ?? []);
         setTopics(d.topics ?? []);
-        if ((d.nextUp ?? []).length > 0 && !selectedItemId && !customTitle) {
-          setSelectedItemId(d.nextUp[0].id);
+        if (nextList.length > 0) {
+          setSelectedItemId(nextList[0].id);
+          setCustomTitle("");
+        } else {
+          setSelectedItemId(null);
+          setChangingItem(true);
         }
       })
       .catch(() => {});
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+
+  const selectedItem = useMemo(
+    () => allItems.find((i) => i.id === selectedItemId) ?? nextUp[0] ?? null,
+    [allItems, nextUp, selectedItemId]
+  );
 
   const filteredItems = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -70,7 +80,7 @@ export function QuickLogModal({ open, onClose }: QuickLogModalProps) {
           it.title.toLowerCase().includes(q) ||
           it.topicName.toLowerCase().includes(q)
       )
-      .slice(0, 6);
+      .slice(0, 5);
   }, [search, nextUp, allItems]);
 
   async function handleSubmit(e: React.FormEvent) {
@@ -81,18 +91,21 @@ export function QuickLogModal({ open, onClose }: QuickLogModalProps) {
     }
     setSaving(true);
     setError(null);
+
+    const payload = {
+      roadmapItemId: selectedItemId,
+      customTitle: selectedItemId ? null : customTitle.trim(),
+      topicId: selectedItemId ? null : topicId ? Number(topicId) : null,
+      activity,
+      minutes,
+      note: null,
+    };
+
     try {
       const res = await fetch("/api/logs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          roadmapItemId: selectedItemId,
-          customTitle: selectedItemId ? null : customTitle.trim(),
-          topicId: selectedItemId ? null : topicId ? Number(topicId) : null,
-          activity,
-          minutes,
-          note: note.trim() || null,
-        }),
+        body: JSON.stringify(payload),
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
@@ -100,96 +113,145 @@ export function QuickLogModal({ open, onClose }: QuickLogModalProps) {
       }
       setSavedMsg("Logged. Today counts as active.");
       setCustomTitle("");
-      setNote("");
       router.refresh();
       setTimeout(() => {
         setSavedMsg(null);
         onClose();
-      }, 650);
+      }, 550);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save log");
+      if (!navigator.onLine) {
+        // Queue for offline replay (Step 5 syncs automatically)
+        const queued = JSON.parse(
+          localStorage.getItem("ascent-offline-queue") || "[]"
+        );
+        queued.push({ url: "/api/logs", method: "POST", body: payload });
+        localStorage.setItem("ascent-offline-queue", JSON.stringify(queued));
+        setSavedMsg("Saved offline. Will sync when back online.");
+        setTimeout(() => {
+          setSavedMsg(null);
+          onClose();
+        }, 700);
+      } else {
+        setError(err instanceof Error ? err.message : "Could not save log");
+      }
     } finally {
       setSaving(false);
     }
   }
 
   return (
-    <Sheet
-      open={open}
-      onClose={onClose}
-      title="Log work"
-      subtitle="Any logged session counts today as active."
-    >
+    <Sheet open={open} onClose={onClose} title="Log work">
       <form onSubmit={handleSubmit} className="space-y-4">
-        <div className="space-y-2">
-          <Input
-            type="text"
-            placeholder="Search roadmap items"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-
-          {filteredItems.length > 0 && (
-            <div className="border-t border-b border-[var(--hairline)] divide-y divide-[var(--hairline)] max-h-40 overflow-y-auto">
-              {filteredItems.map((it) => {
-                const selected = selectedItemId === it.id;
-                return (
-                  <button
-                    key={it.id}
-                    type="button"
-                    onClick={() => {
-                      setSelectedItemId(selected ? null : it.id);
-                      setCustomTitle("");
-                    }}
-                    className={`w-full min-h-[44px] px-2 py-2 text-left text-sm flex items-center justify-between gap-2 transition-colors ${
-                      selected
-                        ? "bg-[var(--primary-soft)] text-[var(--ink)] font-medium"
-                        : "text-[var(--ink)] hover:bg-[var(--surface)]"
-                    }`}
-                  >
-                    <span className="truncate">{it.title}</span>
-                    <span className="text-xs text-[var(--ink-muted)] shrink-0">
-                      {it.topicName}
-                    </span>
-                  </button>
-                );
-              })}
+        {/* Prefilled Next Up or Change */}
+        {!changingItem && selectedItem ? (
+          <div className="flex items-center justify-between gap-3 py-2.5 border-b border-[var(--hairline)]">
+            <div className="min-w-0">
+              <div className="text-xs text-[var(--ink-muted)]">Next up</div>
+              <div className="text-sm font-medium text-[var(--ink)] truncate">
+                {selectedItem.title}
+              </div>
             </div>
-          )}
+            <button
+              type="button"
+              onClick={() => setChangingItem(true)}
+              className="min-h-[44px] px-2 text-xs font-medium text-[var(--primary-text)] hover:underline shrink-0"
+            >
+              Change
+            </button>
+          </div>
+        ) : (
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-medium text-[var(--ink-muted)]">
+                Pick item or type off-roadmap work
+              </span>
+              {selectedItem && (
+                <button
+                  type="button"
+                  onClick={() => setChangingItem(false)}
+                  className="text-xs text-[var(--primary-text)] hover:underline"
+                >
+                  Done
+                </button>
+              )}
+            </div>
 
-          <Input
-            type="text"
-            placeholder="Or enter off-roadmap work"
-            value={customTitle}
-            onChange={(e) => {
-              setCustomTitle(e.target.value);
-              if (e.target.value.trim()) setSelectedItemId(null);
-            }}
-          />
+            {allItems.length > 0 && (
+              <Input
+                type="text"
+                placeholder="Search roadmap items"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            )}
 
-          {customTitle.trim() && topics.length > 0 && (
-            <Select value={topicId} onChange={(e) => setTopicId(e.target.value)}>
-              <option value="">Topic (optional)</option>
-              {topics.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                </option>
-              ))}
-            </Select>
-          )}
-        </div>
+            {filteredItems.length > 0 && (
+              <div className="border-t border-b border-[var(--hairline)] divide-y divide-[var(--hairline)] max-h-36 overflow-y-auto">
+                {filteredItems.map((it) => {
+                  const selected = selectedItemId === it.id;
+                  return (
+                    <button
+                      key={it.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedItemId(it.id);
+                        setCustomTitle("");
+                        setChangingItem(false);
+                      }}
+                      className={`w-full min-h-[44px] px-2 py-2 text-left text-sm flex items-center justify-between gap-2 ${
+                        selected
+                          ? "bg-[var(--primary-soft)] text-[var(--ink)] font-medium"
+                          : "text-[var(--ink)] hover:bg-[var(--surface)]"
+                      }`}
+                    >
+                      <span className="truncate">{it.title}</span>
+                      <span className="text-xs text-[var(--ink-muted)] shrink-0">
+                        {it.topicName}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
+            <Input
+              type="text"
+              placeholder="Or off-roadmap work"
+              value={customTitle}
+              onChange={(e) => {
+                setCustomTitle(e.target.value);
+                if (e.target.value.trim()) setSelectedItemId(null);
+              }}
+            />
+
+            {customTitle.trim() && topics.length > 0 && (
+              <Select
+                value={topicId}
+                onChange={(e) => setTopicId(e.target.value)}
+              >
+                <option value="">Topic (optional)</option>
+                {topics.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </div>
+        )}
+
+        {/* Minute chips: 15 / 30 / 45 / 60 + custom */}
         <div className="space-y-1.5">
           <label className="block text-xs font-medium text-[var(--ink-muted)]">
             Minutes
           </label>
           <div className="flex flex-wrap items-center gap-1.5">
-            {[10, 15, 25, 45, 60].map((m) => (
+            {[15, 30, 45, 60].map((m) => (
               <button
                 key={m}
                 type="button"
                 onClick={() => setMinutes(m)}
-                className={`min-h-[40px] px-3 rounded-[var(--radius-sm)] text-xs font-medium tabular-nums border transition-colors ${
+                className={`min-h-[44px] px-3.5 rounded-[var(--radius-sm)] text-xs font-medium tabular-nums border transition-colors ${
                   minutes === m
                     ? "border-[var(--primary)] bg-[var(--primary)] text-[var(--ink-on-accent)] font-semibold"
                     : "border-[var(--hairline)] bg-[var(--surface)] text-[var(--ink-muted)]"
@@ -205,23 +267,24 @@ export function QuickLogModal({ open, onClose }: QuickLogModalProps) {
               value={minutes}
               onChange={(e) => setMinutes(Number(e.target.value))}
               aria-label="Custom minutes"
-              className="w-16 min-h-[40px] rounded-[var(--radius-sm)] bg-[var(--surface)] border border-[var(--hairline)] px-2 text-xs text-[var(--ink)] tabular-nums"
+              className="w-16 min-h-[44px] rounded-[var(--radius-sm)] bg-[var(--surface)] border border-[var(--hairline)] px-2 text-xs text-[var(--ink)] tabular-nums"
             />
           </div>
         </div>
 
+        {/* Activity chips */}
         <div className="space-y-1.5">
           <label className="block text-xs font-medium text-[var(--ink-muted)]">
             Activity
           </label>
           <div className="grid grid-cols-4 gap-1.5">
-            {(["learned", "practiced", "revised", "built"] as const).map(
+            {(["learned", "revised", "practiced", "built"] as const).map(
               (act) => (
                 <button
                   key={act}
                   type="button"
                   onClick={() => setActivity(act)}
-                  className={`min-h-[40px] rounded-[var(--radius-sm)] text-xs font-medium capitalize border transition-colors ${
+                  className={`min-h-[44px] rounded-[var(--radius-sm)] text-xs font-medium capitalize border transition-colors ${
                     activity === act
                       ? "border-[var(--primary)] bg-[var(--primary)] text-[var(--ink-on-accent)] font-semibold"
                       : "border-[var(--hairline)] bg-[var(--surface)] text-[var(--ink-muted)]"
@@ -233,13 +296,6 @@ export function QuickLogModal({ open, onClose }: QuickLogModalProps) {
             )}
           </div>
         </div>
-
-        <Input
-          type="text"
-          placeholder="Optional one-line note"
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-        />
 
         {error && (
           <p className="text-xs text-[var(--ink)] bg-[var(--attention-soft)] border border-[var(--attention)] rounded-[var(--radius-sm)] px-3 py-2">
@@ -253,14 +309,14 @@ export function QuickLogModal({ open, onClose }: QuickLogModalProps) {
           </p>
         )}
 
-        <div className="flex justify-end gap-2 pt-1">
-          <Button type="button" variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button type="submit" variant="primary" disabled={saving}>
-            {saving ? "Saving..." : "Save log"}
-          </Button>
-        </div>
+        <Button
+          type="submit"
+          variant="primary"
+          className="w-full"
+          disabled={saving}
+        >
+          {saving ? "Saving..." : "Save"}
+        </Button>
       </form>
     </Sheet>
   );

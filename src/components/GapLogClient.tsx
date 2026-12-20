@@ -1,10 +1,13 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { QuickGapModal } from "./QuickGapModal";
 import { Button } from "./ui/Button";
+import { Input } from "./ui/Input";
 import { ListRow } from "./ui/ListRow";
+import { useUndoToast } from "./UndoToast";
 
 export interface GapListItem {
   id: number;
@@ -20,21 +23,59 @@ export interface GapListItem {
   isClosed: boolean;
 }
 
-export function GapLogClient({ gaps }: { gaps: GapListItem[] }) {
+export function GapLogClient({ gaps: initialGaps }: { gaps: GapListItem[] }) {
+  const router = useRouter();
+  const { showToast } = useUndoToast();
+  const [gaps, setGaps] = useState<GapListItem[]>(initialGaps);
   const [modalOpen, setModalOpen] = useState(false);
   const [sourceFilter, setSourceFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<"all" | "active" | "closed">(
     "all"
   );
+  const [searchQuery, setSearchQuery] = useState("");
 
   const filtered = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
     return gaps.filter((g) => {
       if (sourceFilter !== "all" && g.source !== sourceFilter) return false;
       if (statusFilter === "active" && g.isClosed) return false;
       if (statusFilter === "closed" && !g.isClosed) return false;
+      if (
+        q &&
+        !g.title.toLowerCase().includes(q) &&
+        !g.whatIGotWrong.toLowerCase().includes(q) &&
+        !g.correctUnderstanding.toLowerCase().includes(q) &&
+        !g.topicName.toLowerCase().includes(q)
+      ) {
+        return false;
+      }
       return true;
     });
-  }, [gaps, sourceFilter, statusFilter]);
+  }, [gaps, sourceFilter, statusFilter, searchQuery]);
+
+  async function handleDelete(g: GapListItem) {
+    const backup = { ...g };
+    setGaps((prev) => prev.filter((x) => x.id !== g.id));
+    await fetch(`/api/gaps/${g.id}`, { method: "DELETE" });
+    router.refresh();
+    showToast("Gap deleted", async () => {
+      const res = await fetch("/api/gaps", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: backup.title,
+          whatIGotWrong: backup.whatIGotWrong,
+          correctUnderstanding: backup.correctUnderstanding,
+          source: backup.source,
+        }),
+      });
+      if (res.ok) {
+        const d = await res.json();
+        setGaps((prev) => [{ ...backup, id: d.gap.id }, ...prev]);
+        router.refresh();
+      }
+    });
+  }
 
   return (
     <div className="space-y-6">
@@ -66,44 +107,53 @@ export function GapLogClient({ gaps }: { gaps: GapListItem[] }) {
         </div>
       </header>
 
-      {/* Filters */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {(["all", "practice", "mock", "OA", "interview"] as const).map(
-            (src) => (
+      {/* Search + Filters */}
+      <div className="space-y-2.5">
+        <Input
+          type="search"
+          placeholder="Search gaps, explanations, or topics"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+        />
+
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(["all", "practice", "mock", "OA", "interview"] as const).map(
+              (src) => (
+                <button
+                  key={src}
+                  type="button"
+                  onClick={() => setSourceFilter(src)}
+                  className={`min-h-[38px] px-3 rounded-[var(--radius-sm)] text-xs font-medium border transition-colors ${
+                    sourceFilter === src
+                      ? "border-[var(--primary)] bg-[var(--primary)] text-[var(--ink-on-accent)] font-semibold"
+                      : "border-[var(--hairline)] bg-[var(--surface)] text-[var(--ink-muted)]"
+                  }`}
+                >
+                  {src === "OA"
+                    ? "OA"
+                    : src.charAt(0).toUpperCase() + src.slice(1)}
+                </button>
+              )
+            )}
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            {(["all", "active", "closed"] as const).map((st) => (
               <button
-                key={src}
+                key={st}
                 type="button"
-                onClick={() => setSourceFilter(src)}
-                className={`min-h-[38px] px-3 rounded-[var(--radius-sm)] text-xs font-medium border transition-colors ${
-                  sourceFilter === src
-                    ? "border-[var(--primary)] bg-[var(--primary)] text-[var(--ink-on-accent)] font-semibold"
-                    : "border-[var(--hairline)] bg-[var(--surface)] text-[var(--ink-muted)]"
+                onClick={() => setStatusFilter(st)}
+                className={`min-h-[38px] px-2.5 rounded-[var(--radius-sm)] text-xs capitalize ${
+                  statusFilter === st
+                    ? "text-[var(--ink)] font-semibold"
+                    : "text-[var(--ink-muted)]"
                 }`}
               >
-                {src === "OA"
-                  ? "OA"
-                  : src.charAt(0).toUpperCase() + src.slice(1)}
+                {st}
               </button>
-            )
-          )}
-        </div>
-
-        <div className="flex items-center gap-1.5">
-          {(["all", "active", "closed"] as const).map((st) => (
-            <button
-              key={st}
-              type="button"
-              onClick={() => setStatusFilter(st)}
-              className={`min-h-[38px] px-2.5 rounded-[var(--radius-sm)] text-xs capitalize ${
-                statusFilter === st
-                  ? "text-[var(--ink)] font-semibold"
-                  : "text-[var(--ink-muted)]"
-              }`}
-            >
-              {st}
-            </button>
-          ))}
+            ))}
+          </div>
         </div>
       </div>
 
@@ -131,15 +181,25 @@ export function GapLogClient({ gaps }: { gaps: GapListItem[] }) {
                     {g.topicName}, {g.source}, {g.createdAt.slice(0, 10)}
                   </p>
                 </div>
-                <span
-                  className={`text-xs shrink-0 tabular-nums ${
-                    g.isClosed
-                      ? "text-[var(--mastered-text)] font-medium"
-                      : "text-[var(--ink-muted)]"
-                  }`}
-                >
-                  {g.isClosed ? "Closed" : `${g.cardIntervalDays}d interval`}
-                </span>
+                <div className="flex items-center gap-2 shrink-0">
+                  <span
+                    className={`text-xs tabular-nums ${
+                      g.isClosed
+                        ? "text-[var(--mastered-text)] font-medium"
+                        : "text-[var(--ink-muted)]"
+                    }`}
+                  >
+                    {g.isClosed ? "Closed" : `${g.cardIntervalDays}d interval`}
+                  </span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => handleDelete(g)}
+                  >
+                    Delete
+                  </Button>
+                </div>
               </div>
 
               <div className="space-y-1 text-sm measure">

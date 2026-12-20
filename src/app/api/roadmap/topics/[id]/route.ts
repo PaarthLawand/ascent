@@ -14,11 +14,17 @@ export async function PATCH(
   }
 
   const body = await request.json();
+  const current = db.select().from(topics).where(eq(topics.id, topicId)).get();
+  if (!current) {
+    return NextResponse.json({ error: "Topic not found" }, { status: 404 });
+  }
+
   const updates: Partial<{
     name: string;
     category: Category;
     parentTopicId: number | null;
     weight: number;
+    isActive: boolean;
   }> = {};
 
   if (typeof body?.name === "string" && body.name.trim()) {
@@ -34,6 +40,25 @@ export async function PATCH(
   }
   if (typeof body?.weight === "number") {
     updates.weight = Math.max(1, Math.min(5, body.weight));
+  }
+  if (typeof body?.isActive === "boolean") {
+    if (body.isActive && !current.isActive) {
+      const activeCount = db
+        .select({ id: topics.id })
+        .from(topics)
+        .where(eq(topics.isActive, true))
+        .all().length;
+      if (activeCount >= 3) {
+        return NextResponse.json(
+          {
+            error:
+              "You already have 3 active topics. Pause one first before activating another.",
+          },
+          { status: 409 }
+        );
+      }
+    }
+    updates.isActive = body.isActive;
   }
 
   const updated = db
@@ -56,7 +81,6 @@ export async function DELETE(
     return NextResponse.json({ error: "Invalid topic id" }, { status: 400 });
   }
 
-  // Un-nest any child topics before deleting
   db.update(topics)
     .set({ parentTopicId: null })
     .where(eq(topics.parentTopicId, topicId))

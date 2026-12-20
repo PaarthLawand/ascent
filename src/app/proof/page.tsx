@@ -17,13 +17,21 @@ export default function ProofWallPage() {
 
   return (
     <div className="space-y-8">
-      <header className="space-y-1">
-        <h1 className="text-2xl sm:text-[28px] font-semibold text-[var(--ink)]">
-          Proof wall
-        </h1>
-        <p className="text-sm text-[var(--ink-muted)] measure">
-          Evidence of steady work.
-        </p>
+      <header className="flex items-end justify-between gap-3">
+        <div className="space-y-1">
+          <h1 className="text-2xl sm:text-[28px] font-semibold text-[var(--ink)]">
+            Proof wall
+          </h1>
+          <p className="text-sm text-[var(--ink-muted)] measure">
+            Evidence of steady work.
+          </p>
+        </div>
+        <Link
+          href="/logs"
+          className="min-h-[44px] inline-flex items-center text-sm text-[var(--primary-text)] hover:underline shrink-0"
+        >
+          Log history
+        </Link>
       </header>
 
       {/* Large Tabular Totals */}

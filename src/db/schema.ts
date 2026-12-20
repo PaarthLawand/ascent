@@ -49,6 +49,7 @@ export const topics = sqliteTable("topics", {
   category: text("category").$type<Category>().notNull().default("DSA"),
   parentTopicId: integer("parent_topic_id"),
   orderIndex: integer("order_index").notNull().default(0),
+  isActive: integer("is_active", { mode: "boolean" }).notNull().default(false),
   masteryLevel: integer("mastery_level").notNull().default(0), // 0-4
   weight: integer("weight").notNull().default(3), // 1-5 importance for interviews
   lastPracticedAt: text("last_practiced_at"),
@@ -78,6 +79,9 @@ export const roadmapItems = sqliteTable("roadmap_items", {
   orderIndex: integer("order_index").notNull().default(0),
   status: text("status").$type<RoadmapStatus>().notNull().default("todo"),
   estimatedMinutes: integer("estimated_minutes"),
+  notes: text("notes"),
+  stoppedAt: text("stopped_at"),
+  deferredDate: text("deferred_date"),
   completedAt: text("completed_at"),
 });
 
@@ -216,4 +220,9 @@ export const settings = sqliteTable("settings", {
     .notNull()
     .default(5),
   currentPhase: text("current_phase").notNull().default("foundation"),
+  theme: text("theme").$type<"light" | "dark" | "system">().notNull().default("system"),
+  pauseStartDate: text("pause_start_date"),
+  pauseEndDate: text("pause_end_date"),
+  targetApplyDate: text("target_apply_date"),
+  targetReadyDate: text("target_ready_date"),
 });

@@ -10,7 +10,7 @@ type ButtonVariant =
   | "attention"
   | "highlight";
 
-interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+interface ButtonProps extends React.ComponentPropsWithRef<"button"> {
   variant?: ButtonVariant;
   size?: "sm" | "md";
 }

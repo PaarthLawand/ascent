@@ -12,9 +12,11 @@ import {
   Plus,
   Sun,
   Moon,
+  Settings as SettingsIcon,
 } from "lucide-react";
 import { QuickGapModal } from "./QuickGapModal";
 import { QuickLogModal } from "./QuickLogModal";
+import { UndoToastProvider } from "./UndoToast";
 
 const NAV_ITEMS = [
   { href: "/", label: "Today", icon: Compass },
@@ -44,6 +46,43 @@ export function NavShell({ children }: { children: React.ReactNode }) {
       ).matches;
       setTheme(prefersDark ? "dark" : "light");
     }
+
+    async function flushOfflineQueue() {
+      if (!navigator.onLine) return;
+      const raw = localStorage.getItem("ascent-offline-queue");
+      if (!raw) return;
+      let queue: { url: string; method: string; body: unknown }[] = [];
+      try {
+        queue = JSON.parse(raw);
+      } catch {
+        localStorage.removeItem("ascent-offline-queue");
+        return;
+      }
+      if (!Array.isArray(queue) || queue.length === 0) return;
+
+      const remaining = [];
+      for (const item of queue) {
+        try {
+          const res = await fetch(item.url, {
+            method: item.method,
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(item.body),
+          });
+          if (!res.ok) remaining.push(item);
+        } catch {
+          remaining.push(item);
+        }
+      }
+      if (remaining.length === 0) {
+        localStorage.removeItem("ascent-offline-queue");
+      } else {
+        localStorage.setItem("ascent-offline-queue", JSON.stringify(remaining));
+      }
+    }
+
+    flushOfflineQueue();
+    window.addEventListener("online", flushOfflineQueue);
+    return () => window.removeEventListener("online", flushOfflineQueue);
   }, []);
 
   function toggleTheme() {
@@ -54,6 +93,7 @@ export function NavShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
+    <UndoToastProvider>
     <div className="min-h-screen flex flex-col bg-[var(--background)] text-[var(--ink)]">
       {/* Top Bar */}
       <header className="sticky top-0 z-30 border-b border-[var(--hairline)] bg-[var(--background)]">
@@ -98,6 +138,14 @@ export function NavShell({ children }: { children: React.ReactNode }) {
             >
               Log gap
             </button>
+
+            <Link
+              href="/settings"
+              aria-label="Settings"
+              className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-[var(--radius-md)] text-[var(--ink-muted)] hover:text-[var(--ink)] transition-colors"
+            >
+              <SettingsIcon className="w-4 h-4" />
+            </Link>
 
             <button
               type="button"
@@ -170,5 +218,6 @@ export function NavShell({ children }: { children: React.ReactNode }) {
         onClose={() => setGapModalOpen(false)}
       />
     </div>
+    </UndoToastProvider>
   );
 }
