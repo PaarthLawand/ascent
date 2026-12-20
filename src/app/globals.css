@@ -44,9 +44,9 @@
   --ink-on-accent: #17181F;
   --hairline: rgba(246, 244, 240, 0.12);
 
-  --primary: #E87D42;
-  --primary-soft: rgba(232, 125, 66, 0.16);
-  --primary-text: #F29A63;
+  --primary: #FF7A2E;
+  --primary-soft: rgba(255, 122, 46, 0.16);
+  --primary-text: #FF8F4D;
 
   --highlight: #E6B84C;
   --highlight-soft: rgba(230, 184, 76, 0.16);
@@ -75,9 +75,9 @@
     --ink-on-accent: #17181F;
     --hairline: rgba(246, 244, 240, 0.12);
 
-    --primary: #E87D42;
-    --primary-soft: rgba(232, 125, 66, 0.16);
-    --primary-text: #F29A63;
+    --primary: #FF7A2E;
+    --primary-soft: rgba(255, 122, 46, 0.16);
+    --primary-text: #FF8F4D;
 
     --highlight: #E6B84C;
     --highlight-soft: rgba(230, 184, 76, 0.16);
