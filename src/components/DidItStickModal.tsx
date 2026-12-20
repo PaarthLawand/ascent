@@ -188,7 +188,7 @@ export function DidItStickModal({ open, onClose, item }: DidItStickModalProps) {
             <button
               type="button"
               onClick={addDraft}
-              className="min-h-[38px] text-xs font-medium text-[var(--primary-text)] hover:underline"
+              className="min-h-[44px] text-xs font-medium text-[var(--primary-text)] hover:underline"
             >
               Add another takeaway ({drafts.length} of 3)
             </button>

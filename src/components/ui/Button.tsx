@@ -24,7 +24,7 @@ export function Button({
 }: ButtonProps) {
   const height =
     size === "sm"
-      ? "min-h-[38px] px-3 text-xs"
+      ? "min-h-[44px] px-3 text-xs"
       : "min-h-[44px] px-4 text-sm";
 
   const styles: Record<ButtonVariant, string> = {
@@ -44,7 +44,7 @@ export function Button({
 
   return (
     <button
-      className={`inline-flex items-center justify-center font-medium rounded-[var(--radius-md)] transition-colors disabled:opacity-50 cursor-pointer ${height} ${styles[variant]} ${className}`}
+      className={`inline-flex items-center justify-center font-medium rounded-[var(--radius-md)] transition-transform active:scale-[0.98] disabled:opacity-50 cursor-pointer ${height} ${styles[variant]} ${className}`}
       {...props}
     >
       {children}

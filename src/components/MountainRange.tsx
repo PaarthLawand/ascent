@@ -25,7 +25,7 @@ export function MountainRange({
   const baseLine = 132;
   const maxPeakHeight = 96;
   const minPeakHeight = 18;
-  const slotWidth = Math.max(44, Math.min(72, 600 / Math.max(topics.length, 1)));
+  const slotWidth = Math.max(56, Math.min(84, 640 / Math.max(topics.length, 1)));
   const svgWidth = Math.max(360, topics.length * slotWidth + 24);
 
   return (
@@ -62,7 +62,7 @@ export function MountainRange({
               : "var(--primary)";
 
             const shortLabel =
-              t.name.length > 9 ? `${t.name.slice(0, 8)}…` : t.name;
+              t.name.length > 10 ? `${t.name.slice(0, 9)}…` : t.name;
 
             return (
               <g
@@ -97,10 +97,10 @@ export function MountainRange({
                 />
                 <text
                   x={cx}
-                  y={149}
+                  y={150}
                   textAnchor="middle"
-                  fill="var(--ink-muted)"
-                  fontSize="10"
+                  fill="var(--ink)"
+                  fontSize="11"
                   fontFamily="var(--font-body)"
                 >
                   {shortLabel}

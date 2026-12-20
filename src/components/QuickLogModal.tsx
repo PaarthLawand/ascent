@@ -48,6 +48,19 @@ export function QuickLogModal({ open, onClose }: QuickLogModalProps) {
     setChangingItem(false);
     setSavedMsg(null);
     setError(null);
+    // Restore last-used minutes & activity
+    try {
+      const lastMin = Number(localStorage.getItem("ascent-last-log-min"));
+      if (lastMin >= 1 && lastMin <= 300) setMinutes(lastMin);
+      const lastAct = localStorage.getItem("ascent-last-log-act") as LogActivity | null;
+      if (lastAct && ["learned", "revised", "practiced", "built"].includes(lastAct)) {
+        setActivity(lastAct);
+      }
+      const draft = localStorage.getItem("ascent-log-draft");
+      if (draft) setCustomTitle(draft);
+    } catch {
+      // ignore
+    }
     fetch("/api/logs")
       .then((r) => r.json())
       .then((d) => {
@@ -113,6 +126,13 @@ export function QuickLogModal({ open, onClose }: QuickLogModalProps) {
       }
       setSavedMsg("Logged. Today counts as active.");
       setCustomTitle("");
+      try {
+        localStorage.setItem("ascent-last-log-min", String(minutes));
+        localStorage.setItem("ascent-last-log-act", activity);
+        localStorage.removeItem("ascent-log-draft");
+      } catch {
+        // ignore
+      }
       router.refresh();
       setTimeout(() => {
         setSavedMsg(null);
@@ -216,11 +236,19 @@ export function QuickLogModal({ open, onClose }: QuickLogModalProps) {
 
             <Input
               type="text"
+              autoFocus
               placeholder="Or off-roadmap work"
               value={customTitle}
               onChange={(e) => {
-                setCustomTitle(e.target.value);
-                if (e.target.value.trim()) setSelectedItemId(null);
+                const v = e.target.value;
+                setCustomTitle(v);
+                try {
+                  if (v.trim()) localStorage.setItem("ascent-log-draft", v);
+                  else localStorage.removeItem("ascent-log-draft");
+                } catch {
+                  // ignore
+                }
+                if (v.trim()) setSelectedItemId(null);
               }}
             />
 
@@ -262,6 +290,7 @@ export function QuickLogModal({ open, onClose }: QuickLogModalProps) {
             ))}
             <input
               type="number"
+              inputMode="numeric"
               min={1}
               max={300}
               value={minutes}

@@ -17,6 +17,7 @@ export default function SettingsPage() {
     pauseEndDate: row?.pauseEndDate ?? null,
     targetApplyDate: row?.targetApplyDate ?? null,
     targetReadyDate: row?.targetReadyDate ?? null,
+    letterToSelf: row?.letterToSelf ?? null,
   };
 
   return <SettingsClient initial={initial} />;

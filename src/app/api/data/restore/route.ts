@@ -15,6 +15,7 @@ import {
   settings,
   subtopics,
   topics,
+  weeklyReviews,
 } from "@/db/schema";
 
 export async function POST(request: Request) {
@@ -33,6 +34,7 @@ export async function POST(request: Request) {
     // Clear existing in FK-safe order
     sqlite.exec(`
       DELETE FROM debriefs;
+      DELETE FROM weekly_reviews;
       DELETE FROM applications;
       DELETE FROM mock_events;
       DELETE FROM revision_schedules;
@@ -85,6 +87,9 @@ export async function POST(request: Request) {
     }
     if (Array.isArray(data.debriefs) && data.debriefs.length) {
       db.insert(debriefs).values(data.debriefs).run();
+    }
+    if (Array.isArray(data.weeklyReviews) && data.weeklyReviews.length) {
+      db.insert(weeklyReviews).values(data.weeklyReviews).run();
     }
     if (Array.isArray(data.settings) && data.settings.length) {
       db.insert(settings).values(data.settings).run();

@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { Sheet } from "./ui/Sheet";
 import { Button } from "./ui/Button";
-import { Input, Select } from "./ui/Input";
+import { Input, Select, Textarea } from "./ui/Input";
 import { ListRow } from "./ui/ListRow";
 
 export interface SettingsDTO {
@@ -15,6 +16,7 @@ export interface SettingsDTO {
   pauseEndDate: string | null;
   targetApplyDate: string | null;
   targetReadyDate: string | null;
+  letterToSelf: string | null;
 }
 
 async function clearClientState() {
@@ -67,6 +69,7 @@ export function SettingsClient({ initial }: { initial: SettingsDTO }) {
     initial.pauseStartDate ?? ""
   );
   const [pauseEndDate, setPauseEndDate] = useState(initial.pauseEndDate ?? "");
+  const [letterToSelf, setLetterToSelf] = useState(initial.letterToSelf ?? "");
 
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -117,6 +120,7 @@ export function SettingsClient({ initial }: { initial: SettingsDTO }) {
           targetReadyDate: targetReadyDate || null,
           pauseStartDate: pauseStartDate || null,
           pauseEndDate: pauseEndDate || null,
+          letterToSelf: letterToSelf.trim() || null,
         }),
       });
       const data = await res.json();
@@ -359,10 +363,39 @@ export function SettingsClient({ initial }: { initial: SettingsDTO }) {
           )}
         </section>
 
-        <div>
+        {/* Letter to myself */}
+        <section className="space-y-3 border-t border-[var(--hairline)] pt-6">
+          <div>
+            <h2 className="text-base font-semibold text-[var(--ink)]">
+              Letter to myself
+            </h2>
+            <p className="text-xs text-[var(--ink-muted)] mt-0.5">
+              Why I&apos;m doing this and what I&apos;d tell myself on a bad
+              day. Shown at the top of Rough day.
+            </p>
+          </div>
+          <Textarea
+            rows={4}
+            maxLength={1000}
+            value={letterToSelf}
+            onChange={(e) => setLetterToSelf(e.target.value)}
+            placeholder="Write a note to yourself for days like this..."
+          />
+          <p className="text-[11px] text-[var(--ink-muted)] tabular-nums">
+            {letterToSelf.length} / 1000 characters
+          </p>
+        </section>
+
+        <div className="flex flex-wrap items-center gap-4">
           <Button type="submit" variant="primary" disabled={saving}>
             {saving ? "Saving..." : "Save settings"}
           </Button>
+          <Link
+            href="/weekly-review"
+            className="min-h-[44px] inline-flex items-center text-sm text-[var(--primary-text)] hover:underline"
+          >
+            Open weekly review
+          </Link>
         </div>
       </form>
 

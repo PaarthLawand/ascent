@@ -201,7 +201,18 @@ export function ensureTablesExist() {
       pause_start_date TEXT,
       pause_end_date TEXT,
       target_apply_date TEXT,
-      target_ready_date TEXT
+      target_ready_date TEXT,
+      planned_first_item_id INTEGER,
+      planned_first_date TEXT,
+      letter_to_self TEXT
+    );
+    CREATE TABLE IF NOT EXISTS weekly_reviews (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id TEXT,
+      week_start TEXT NOT NULL,
+      worked TEXT NOT NULL,
+      focus TEXT NOT NULL,
+      created_at TEXT NOT NULL
     );
   `);
 
@@ -246,6 +257,15 @@ export function ensureTablesExist() {
   }
   if (!settingsCols.some((c) => c.name === "target_ready_date")) {
     sqlite.exec("ALTER TABLE settings ADD COLUMN target_ready_date TEXT;");
+  }
+  if (!settingsCols.some((c) => c.name === "planned_first_item_id")) {
+    sqlite.exec("ALTER TABLE settings ADD COLUMN planned_first_item_id INTEGER;");
+  }
+  if (!settingsCols.some((c) => c.name === "planned_first_date")) {
+    sqlite.exec("ALTER TABLE settings ADD COLUMN planned_first_date TEXT;");
+  }
+  if (!settingsCols.some((c) => c.name === "letter_to_self")) {
+    sqlite.exec("ALTER TABLE settings ADD COLUMN letter_to_self TEXT;");
   }
 
   // Ensure default settings row exists

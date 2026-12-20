@@ -5,7 +5,7 @@
   --surface: #FFF4EA;
   --surface-elevated: #FFFFFF;
   --ink: #17181F;
-  --ink-muted: #5A5B66;
+  --ink-muted: #4F505A;
   --ink-on-accent: #17181F;
   --hairline: rgba(23, 24, 31, 0.12);
 
@@ -44,20 +44,20 @@
   --ink-on-accent: #17181F;
   --hairline: rgba(246, 244, 240, 0.12);
 
-  --primary: #FF7A2E;
-  --primary-soft: rgba(255, 122, 46, 0.16);
-  --primary-text: #FF8F4D;
+  --primary: #E87D42;
+  --primary-soft: rgba(232, 125, 66, 0.16);
+  --primary-text: #F29A63;
 
-  --highlight: #FFC21A;
-  --highlight-soft: rgba(255, 194, 26, 0.16);
+  --highlight: #E6B84C;
+  --highlight-soft: rgba(230, 184, 76, 0.16);
   --highlight-calm: #B89D52;
 
   --mastered: #2FD3A0;
   --mastered-soft: rgba(47, 211, 160, 0.16);
   --mastered-text: #2FD3A0;
 
-  --attention: #FFD43B;
-  --attention-soft: rgba(255, 212, 59, 0.18);
+  --attention: #E8C55A;
+  --attention-soft: rgba(232, 197, 90, 0.18);
 
   --sky-top: #171826;
   --sky-mid: #2D2333;
@@ -75,20 +75,20 @@
     --ink-on-accent: #17181F;
     --hairline: rgba(246, 244, 240, 0.12);
 
-    --primary: #FF7A2E;
-    --primary-soft: rgba(255, 122, 46, 0.16);
-    --primary-text: #FF8F4D;
+    --primary: #E87D42;
+    --primary-soft: rgba(232, 125, 66, 0.16);
+    --primary-text: #F29A63;
 
-    --highlight: #FFC21A;
-    --highlight-soft: rgba(255, 194, 26, 0.16);
+    --highlight: #E6B84C;
+    --highlight-soft: rgba(230, 184, 76, 0.16);
     --highlight-calm: #B89D52;
 
     --mastered: #2FD3A0;
     --mastered-soft: rgba(47, 211, 160, 0.16);
     --mastered-text: #2FD3A0;
 
-    --attention: #FFD43B;
-    --attention-soft: rgba(255, 212, 59, 0.18);
+    --attention: #E8C55A;
+    --attention-soft: rgba(232, 197, 90, 0.18);
 
     --sky-top: #171826;
     --sky-mid: #2D2333;

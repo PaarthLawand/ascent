@@ -7,11 +7,12 @@ import {
   sessions,
   settings,
   topics,
+  weeklyReviews,
   type RoadmapItemType,
   type RoadmapStatus,
 } from "@/db/schema";
 import { todayStr } from "@/lib/date";
-import { asc, eq, lte } from "drizzle-orm";
+import { asc, desc, eq, lte } from "drizzle-orm";
 import { applyGentleDecay } from "./mastery";
 import { checkAndApplyComebackMode } from "./comeback";
 import type { DueItemRevision } from "@/components/ItemRevisionReviewer";
@@ -50,6 +51,12 @@ export interface TodaySessionPlan {
   todayCompletedTier: "none" | "floor" | "standard" | "stretch";
   completedActiveTopic: { id: number; name: string } | null;
   suggestedNextTopic: { id: number; name: string } | null;
+  dailyMinutesAvailable: number;
+  plannedFirstItem: SessionRoadmapItem | null;
+  allPendingItems: SessionRoadmapItem[];
+  letterToSelf: string | null;
+  lastWeekFocus: string | null;
+  isSunday: boolean;
   targetApplyDate: string | null;
   targetReadyDate: string | null;
   floor: {
@@ -294,6 +301,29 @@ export function generateTodaySession(
       ? [...standardItems, stretchExtra]
       : standardItems;
 
+  const plannedFirstItem =
+    !isPaused &&
+    !isComebackMode &&
+    settingsRow?.plannedFirstDate === today &&
+    settingsRow?.plannedFirstItemId
+      ? (() => {
+          const found = itemById.get(settingsRow.plannedFirstItemId);
+          return found && found.status !== "done"
+            ? toSessionItem(found)
+            : null;
+        })()
+      : null;
+
+  const latestReview = db
+    .select()
+    .from(weeklyReviews)
+    .orderBy(desc(weeklyReviews.weekStart), desc(weeklyReviews.id))
+    .limit(1)
+    .get();
+
+  const [ty, tm, td] = today.split("-").map(Number);
+  const isSunday = new Date(ty, tm - 1, td).getDay() === 0;
+
   return {
     today,
     hasRoadmap,
@@ -304,6 +334,12 @@ export function generateTodaySession(
     todayCompletedTier,
     completedActiveTopic,
     suggestedNextTopic,
+    dailyMinutesAvailable: settingsRow?.dailyMinutesAvailable ?? 60,
+    plannedFirstItem,
+    allPendingItems: allSourcePending,
+    letterToSelf: settingsRow?.letterToSelf ?? null,
+    lastWeekFocus: latestReview?.focus?.trim() || null,
+    isSunday,
     targetApplyDate: settingsRow?.targetApplyDate ?? null,
     targetReadyDate: settingsRow?.targetReadyDate ?? null,
     floor: {

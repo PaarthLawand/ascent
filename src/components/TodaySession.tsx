@@ -14,6 +14,7 @@ import { AimlessDrawer } from "./AimlessDrawer";
 import { DidItStickModal } from "./DidItStickModal";
 import { FocusMode } from "./FocusMode";
 import { CompletionMoment } from "./CompletionMoment";
+import { PlanTomorrowSheet } from "./PlanTomorrowSheet";
 import { SegmentedControl } from "./ui/SegmentedControl";
 import { Button } from "./ui/Button";
 import { Input } from "./ui/Input";
@@ -54,6 +55,11 @@ export function TodaySession({
   const [selectedTier, setSelectedTier] = useState<
     "floor" | "standard" | "stretch"
   >("floor");
+  const [timeBudget, setTimeBudget] = useState<number>(
+    plan.dailyMinutesAvailable || 45
+  );
+  const [customTimeOpen, setCustomTimeOpen] = useState(false);
+  const [planTomorrowOpen, setPlanTomorrowOpen] = useState(false);
   const [completing, setCompleting] = useState(false);
   const [note, setNote] = useState("");
   const [sunNudge, setSunNudge] = useState(false);
@@ -122,6 +128,13 @@ export function TodaySession({
       body: JSON.stringify({ status }),
     });
     if (status === "done") {
+      if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+        try {
+          navigator.vibrate(14);
+        } catch {
+          // ignore
+        }
+      }
       setItemsDoneCount((c) => c + 1);
       if (elapsedMinutes) {
         setPendingFocusCompletion(elapsedMinutes);
@@ -351,17 +364,52 @@ export function TodaySession({
     );
   }
 
+  // Rebuild session items/revisions to fit chosen time budget (3 min per revision, default 30 min per item, max 15% overage)
+  const capMinutes = Math.round(timeBudget * 1.15);
+
+  function fitToBudget(
+    revs: typeof plan.standard.revisions,
+    items: typeof plan.standard.items
+  ) {
+    let used = 0;
+    const fittedRevs: typeof revs = [];
+    for (const r of revs) {
+      if (used + 3 <= capMinutes || fittedRevs.length === 0) {
+        fittedRevs.push(r);
+        used += 3;
+      }
+    }
+    const fittedItems: typeof items = [];
+    for (const it of items) {
+      const est = it.estimatedMinutes ?? 30;
+      if (used + est <= capMinutes) {
+        fittedItems.push(it);
+        used += est;
+      }
+    }
+    return { fittedRevs, fittedItems, used };
+  }
+
+  const standardFit = fitToBudget(plan.standard.revisions, plan.allPendingItems);
+  const stretchFit = fitToBudget(plan.stretch.revisions, plan.allPendingItems);
+
   const currentRevisions =
     selectedTier === "floor"
       ? plan.floor.revisions
-      : plan.standard.revisions;
+      : selectedTier === "standard"
+      ? standardFit.fittedRevs
+      : stretchFit.fittedRevs;
   const currentCards =
     selectedTier === "floor" ? plan.floor.cards : plan.standard.cards;
   const currentItems =
     selectedTier === "floor"
       ? plan.floor.items
       : selectedTier === "standard"
-      ? plan.standard.items
+      ? standardFit.fittedItems.length > 0
+        ? standardFit.fittedItems
+        : plan.standard.items.slice(0, 1)
+      : stretchFit.fittedItems.length > 0
+      ? stretchFit.fittedItems
       : plan.stretch.items;
 
   return (
@@ -375,6 +423,99 @@ export function TodaySession({
         milestones={milestones}
         sunNudge={sunNudge}
       />
+
+      {/* Last week's focus reminder */}
+      {plan.lastWeekFocus && (
+        <p className="text-sm text-[var(--ink)] border-l-2 border-[var(--primary)] pl-3 measure">
+          This week&apos;s focus: {plan.lastWeekFocus}
+        </p>
+      )}
+
+      {/* Sunday Weekly Review prompt */}
+      {plan.isSunday && (
+        <section className="rounded-[var(--radius-lg)] bg-[var(--surface)] border border-[var(--hairline)] p-4 flex items-center justify-between gap-3">
+          <p className="text-sm text-[var(--ink)]">
+            It is Sunday. Ready for a quick weekly review?
+          </p>
+          <Link
+            href="/weekly-review"
+            className="inline-flex items-center justify-center min-h-[44px] px-3 rounded-[var(--radius-md)] bg-[var(--primary)] text-[var(--ink-on-accent)] text-xs font-semibold shrink-0"
+          >
+            Weekly review
+          </Link>
+        </section>
+      )}
+
+      {/* Planned first step from yesterday */}
+      {plan.plannedFirstItem && (
+        <section className="rounded-[var(--radius-lg)] bg-[var(--surface)] border border-[var(--hairline)] p-4 flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="text-xs text-[var(--ink-muted)]">
+              Your first step
+            </div>
+            <div className="text-base font-medium text-[var(--ink)] truncate">
+              {plan.plannedFirstItem.title}
+            </div>
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            variant="primary"
+            onClick={() => setFocusItem(plan.plannedFirstItem)}
+          >
+            Start
+          </Button>
+        </section>
+      )}
+
+      {/* Time I have today picker */}
+      <div className="space-y-2">
+        <span className="text-xs font-medium text-[var(--ink-muted)]">
+          Time I have today
+        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          {[20, 45, 90].map((m) => (
+            <button
+              key={m}
+              type="button"
+              onClick={() => {
+                setTimeBudget(m);
+                setCustomTimeOpen(false);
+              }}
+              className={`min-h-[44px] px-3 rounded-[var(--radius-sm)] text-xs font-medium tabular-nums border transition-transform active:scale-[0.98] ${
+                !customTimeOpen && timeBudget === m
+                  ? "border-[var(--primary)] bg-[var(--primary)] text-[var(--ink-on-accent)] font-semibold"
+                  : "border-[var(--hairline)] bg-[var(--surface)] text-[var(--ink-muted)]"
+              }`}
+            >
+              {m} min
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={() => setCustomTimeOpen(true)}
+            className={`min-h-[44px] px-3 rounded-[var(--radius-sm)] text-xs font-medium border transition-transform active:scale-[0.98] ${
+              customTimeOpen
+                ? "border-[var(--primary)] bg-[var(--primary)] text-[var(--ink-on-accent)] font-semibold"
+                : "border-[var(--hairline)] bg-[var(--surface)] text-[var(--ink-muted)]"
+            }`}
+          >
+            Custom
+          </button>
+          {customTimeOpen && (
+            <input
+              type="number"
+              inputMode="numeric"
+              min={10}
+              max={300}
+              value={timeBudget}
+              onChange={(e) => setTimeBudget(Math.max(10, Number(e.target.value) || 20))}
+              aria-label="Custom minutes today"
+              className="w-20 min-h-[44px] rounded-[var(--radius-sm)] bg-[var(--surface)] border border-[var(--hairline)] px-2 text-xs text-[var(--ink)] tabular-nums"
+            />
+          )}
+        </div>
+      </div>
 
       {countdownLines.length > 0 && (
         <p className="text-xs text-[var(--ink-muted)] tabular-nums">
@@ -557,19 +698,42 @@ export function TodaySession({
 
         <button
           type="button"
+          onClick={() => setPlanTomorrowOpen(true)}
+          className="min-h-[44px] text-sm text-[var(--ink-muted)] hover:text-[var(--ink)] underline-offset-4 hover:underline"
+        >
+          Plan tomorrow
+        </button>
+
+        <button
+          type="button"
           onClick={handleTakeRestDay}
           className="min-h-[44px] text-sm text-[var(--ink-muted)] hover:text-[var(--ink)] underline-offset-4 hover:underline"
         >
           Take a rest day
         </button>
+
+        <Link
+          href="/weekly-review"
+          className="min-h-[44px] inline-flex items-center text-sm text-[var(--ink-muted)] hover:text-[var(--ink)] underline-offset-4 hover:underline"
+        >
+          Weekly review
+        </Link>
       </div>
 
       <AimlessDrawer
         open={aimlessOpen}
         onClose={() => setAimlessOpen(false)}
         onStartFloor={() => setSelectedTier("floor")}
+        letterToSelf={plan.letterToSelf}
         totals={proofTotals}
         recentWins={recentWins}
+      />
+
+      <PlanTomorrowSheet
+        open={planTomorrowOpen}
+        onClose={() => setPlanTomorrowOpen(false)}
+        today={plan.today}
+        items={plan.allPendingItems}
       />
 
       <FocusMode
@@ -589,7 +753,12 @@ export function TodaySession({
 
       <CompletionMoment
         open={completionData !== null}
-        onClose={() => setCompletionData(null)}
+        onClose={() => {
+          setCompletionData(null);
+          if (plan.allPendingItems.length > 0) {
+            setPlanTomorrowOpen(true);
+          }
+        }}
         minutes={completionData?.minutes ?? 15}
         itemsDone={completionData?.itemsDone ?? 0}
         cardsReviewed={completionData?.cardsReviewed ?? 0}

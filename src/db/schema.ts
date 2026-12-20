@@ -225,4 +225,16 @@ export const settings = sqliteTable("settings", {
   pauseEndDate: text("pause_end_date"),
   targetApplyDate: text("target_apply_date"),
   targetReadyDate: text("target_ready_date"),
+  plannedFirstItemId: integer("planned_first_item_id"),
+  plannedFirstDate: text("planned_first_date"),
+  letterToSelf: text("letter_to_self"),
+});
+
+export const weeklyReviews = sqliteTable("weekly_reviews", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  userId: text("user_id"),
+  weekStart: text("week_start").notNull(), // YYYY-MM-DD
+  worked: text("worked").notNull(),
+  focus: text("focus").notNull(),
+  createdAt: text("created_at").notNull(),
 });

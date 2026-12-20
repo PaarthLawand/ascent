@@ -15,6 +15,7 @@ import {
   settings,
   subtopics,
   topics,
+  weeklyReviews,
 } from "@/db/schema";
 import { todayStr } from "@/lib/date";
 
@@ -37,6 +38,7 @@ export async function GET() {
       mockEvents: db.select().from(mockEvents).all(),
       applications: db.select().from(applications).all(),
       debriefs: db.select().from(debriefs).all(),
+      weeklyReviews: db.select().from(weeklyReviews).all(),
       settings: db.select().from(settings).all(),
     },
   };

@@ -19,6 +19,8 @@ export async function POST(request: Request) {
         DELETE FROM revision_schedules;
         DELETE FROM debriefs;
         DELETE FROM mock_events;
+        DELETE FROM weekly_reviews;
+        UPDATE settings SET planned_first_item_id = NULL, planned_first_date = NULL;
         UPDATE topics SET mastery_level = 0, last_practiced_at = NULL, last_level3_pass_at = NULL;
         UPDATE subtopics SET mastery_level = 0;
         UPDATE roadmap_items SET status = 'todo', completed_at = NULL, stopped_at = NULL, deferred_date = NULL;
@@ -32,6 +34,7 @@ export async function POST(request: Request) {
     const tx = sqlite.transaction(() => {
       sqlite.exec(`
         DELETE FROM debriefs;
+        DELETE FROM weekly_reviews;
         DELETE FROM applications;
         DELETE FROM mock_events;
         DELETE FROM revision_schedules;
@@ -55,6 +58,9 @@ export async function POST(request: Request) {
           pauseEndDate: null,
           targetApplyDate: null,
           targetReadyDate: null,
+          plannedFirstItemId: null,
+          plannedFirstDate: null,
+          letterToSelf: null,
         })
         .run();
     });

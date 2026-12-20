@@ -83,7 +83,7 @@ export function UndoToastProvider({
             <button
               type="button"
               onClick={handleUndo}
-              className="min-h-[36px] px-2.5 rounded-[var(--radius-sm)] bg-[var(--highlight)] text-[var(--ink-on-accent)] text-xs font-semibold shrink-0"
+              className="min-h-[44px] px-3 rounded-[var(--radius-sm)] bg-[var(--highlight)] text-[var(--ink-on-accent)] text-xs font-semibold shrink-0"
             >
               Undo
             </button>

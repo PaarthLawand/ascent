@@ -50,6 +50,20 @@ export async function PATCH(request: Request) {
       ? String(body.targetReadyDate)
       : null;
   }
+  if (body?.plannedFirstItemId !== undefined) {
+    updates.plannedFirstItemId = body.plannedFirstItemId
+      ? Number(body.plannedFirstItemId)
+      : null;
+  }
+  if (body?.plannedFirstDate !== undefined) {
+    updates.plannedFirstDate = body.plannedFirstDate
+      ? String(body.plannedFirstDate)
+      : null;
+  }
+  if (body?.letterToSelf !== undefined) {
+    const raw = body.letterToSelf ? String(body.letterToSelf).slice(0, 1000) : null;
+    updates.letterToSelf = raw;
+  }
 
   // Handle pause date range & shift revision/card due dates forward when newly pausing
   let shiftedDays = 0;

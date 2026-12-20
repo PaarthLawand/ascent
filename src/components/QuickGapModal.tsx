@@ -43,6 +43,17 @@ export function QuickGapModal({
     setSavedMsg(null);
     setError(null);
     if (defaultTopicId) setTopicId(String(defaultTopicId));
+    try {
+      const raw = localStorage.getItem("ascent-gap-draft");
+      if (raw) {
+        const d = JSON.parse(raw);
+        if (d.title) setTitle(d.title);
+        if (d.whatIGotWrong) setWhatIGotWrong(d.whatIGotWrong);
+        if (d.correctUnderstanding) setCorrectUnderstanding(d.correctUnderstanding);
+      }
+    } catch {
+      // ignore
+    }
 
     fetch("/api/topics")
       .then((r) => r.json())
@@ -80,6 +91,11 @@ export function QuickGapModal({
       setTitle("");
       setWhatIGotWrong("");
       setCorrectUnderstanding("");
+      try {
+        localStorage.removeItem("ascent-gap-draft");
+      } catch {
+        // ignore
+      }
       router.refresh();
       setTimeout(() => {
         setSavedMsg(null);
@@ -109,7 +125,18 @@ export function QuickGapModal({
             autoFocus
             placeholder="Forgot B+ tree leaf nodes are linked"
             value={title}
-            onChange={(e) => setTitle(e.target.value)}
+            onChange={(e) => {
+              const v = e.target.value;
+              setTitle(v);
+              try {
+                localStorage.setItem(
+                  "ascent-gap-draft",
+                  JSON.stringify({ title: v, whatIGotWrong, correctUnderstanding })
+                );
+              } catch {
+                // ignore
+              }
+            }}
           />
         </div>
 

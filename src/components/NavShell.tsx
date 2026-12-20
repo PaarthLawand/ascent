@@ -21,7 +21,7 @@ import { UndoToastProvider } from "./UndoToast";
 const NAV_ITEMS = [
   { href: "/", label: "Today", icon: Compass },
   { href: "/roadmap", label: "Roadmap", icon: ListTodo },
-  { href: "/readiness", label: "Readiness", icon: Mountain },
+  { href: "/readiness", label: "Map", icon: Mountain },
   { href: "/gaps", label: "Gaps", icon: Bookmark },
   { href: "/proof", label: "Proof", icon: BarChart2 },
 ];
@@ -163,8 +163,8 @@ export function NavShell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
 
-      {/* Main Content */}
-      <main className="flex-1 max-w-2xl w-full mx-auto px-4 sm:px-6 pt-6 pb-28 md:pb-20">
+      {/* Main Content (extra bottom space so floating Log never overlaps rows) */}
+      <main className="flex-1 max-w-2xl w-full mx-auto px-4 sm:px-6 pt-6 pb-36 md:pb-24">
         {children}
       </main>
 
@@ -173,9 +173,10 @@ export function NavShell({ children }: { children: React.ReactNode }) {
         type="button"
         onClick={() => setLogModalOpen(true)}
         aria-label="Quick log work"
-        className="fixed right-4 bottom-20 md:right-8 md:bottom-8 z-40 min-h-[48px] px-4 rounded-full bg-[var(--primary)] text-[var(--ink-on-accent)] font-semibold text-sm inline-flex items-center gap-1.5 border border-[var(--hairline)] shadow-sm hover:opacity-95 transition-transform active:scale-95"
+        style={{ bottom: "calc(5rem + env(safe-area-inset-bottom, 0px))" }}
+        className="fixed right-4 md:right-8 md:bottom-8 z-40 min-h-[48px] px-4 rounded-full bg-[var(--primary)] text-[var(--ink-on-accent)] font-semibold text-sm inline-flex items-center gap-2 border border-[var(--hairline)] shadow-sm hover:opacity-95 transition-transform active:scale-[0.97]"
       >
-        <Plus className="w-4 h-4" />
+        <Plus className="w-4 h-4" strokeWidth={1.75} />
         <span>Log</span>
       </button>
 
@@ -195,13 +196,13 @@ export function NavShell({ children }: { children: React.ReactNode }) {
               <Link
                 key={item.href}
                 href={item.href}
-                className={`min-h-[44px] flex flex-col items-center justify-center gap-1 text-[11px] ${
+                className={`min-h-[44px] flex flex-col items-center justify-center gap-1 text-xs ${
                   active
                     ? "text-[var(--primary-text)] font-semibold"
                     : "text-[var(--ink-muted)]"
                 }`}
               >
-                <Icon className="w-4 h-4" />
+                <Icon className="w-5 h-5" strokeWidth={1.75} />
                 <span>{item.label}</span>
               </Link>
             );

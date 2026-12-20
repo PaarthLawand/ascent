@@ -120,16 +120,16 @@ export function GapLogClient({ gaps: initialGaps }: { gaps: GapListItem[] }) {
           <div className="flex flex-wrap items-center gap-1.5">
             {(["all", "practice", "mock", "OA", "interview"] as const).map(
               (src) => (
-                <button
-                  key={src}
-                  type="button"
-                  onClick={() => setSourceFilter(src)}
-                  className={`min-h-[38px] px-3 rounded-[var(--radius-sm)] text-xs font-medium border transition-colors ${
-                    sourceFilter === src
-                      ? "border-[var(--primary)] bg-[var(--primary)] text-[var(--ink-on-accent)] font-semibold"
-                      : "border-[var(--hairline)] bg-[var(--surface)] text-[var(--ink-muted)]"
-                  }`}
-                >
+              <button
+                key={src}
+                type="button"
+                onClick={() => setSourceFilter(src)}
+                className={`min-h-[44px] px-3 rounded-[var(--radius-sm)] text-xs font-medium border transition-colors ${
+                  sourceFilter === src
+                    ? "border-[var(--primary)] bg-[var(--primary)] text-[var(--ink-on-accent)] font-semibold"
+                    : "border-[var(--hairline)] bg-[var(--surface)] text-[var(--ink-muted)]"
+                }`}
+              >
                   {src === "OA"
                     ? "OA"
                     : src.charAt(0).toUpperCase() + src.slice(1)}
@@ -144,7 +144,7 @@ export function GapLogClient({ gaps: initialGaps }: { gaps: GapListItem[] }) {
                 key={st}
                 type="button"
                 onClick={() => setStatusFilter(st)}
-                className={`min-h-[38px] px-2.5 rounded-[var(--radius-sm)] text-xs capitalize ${
+                className={`min-h-[44px] px-3 rounded-[var(--radius-sm)] text-xs capitalize ${
                   statusFilter === st
                     ? "text-[var(--ink)] font-semibold"
                     : "text-[var(--ink-muted)]"

@@ -115,6 +115,7 @@ export function LivingSky({
   return (
     <section
       aria-label="Readiness sky"
+      style={{ contain: "layout paint" }}
       className="rounded-[var(--radius-lg)] overflow-hidden border border-[var(--hairline)] bg-[var(--surface)]"
     >
       <div className="relative">

@@ -127,11 +127,11 @@ export function ProblemLogger({
             max={180}
             value={timeTakenMin}
             onChange={(e) => setTimeTakenMin(Number(e.target.value))}
-            className="w-16 min-h-[36px] rounded-[var(--radius-sm)] bg-[var(--surface)] border border-[var(--hairline)] px-2 text-xs tabular-nums"
+            className="w-16 min-h-[44px] rounded-[var(--radius-sm)] bg-[var(--surface)] border border-[var(--hairline)] px-2 text-xs tabular-nums"
           />
         </label>
 
-        <label className="flex items-center gap-1.5 min-h-[36px] cursor-pointer">
+        <label className="flex items-center gap-2 min-h-[44px] cursor-pointer">
           <input
             type="checkbox"
             checked={solved}
@@ -140,7 +140,7 @@ export function ProblemLogger({
           Solved
         </label>
 
-        <label className="flex items-center gap-1.5 min-h-[36px] cursor-pointer">
+        <label className="flex items-center gap-2 min-h-[44px] cursor-pointer">
           <input
             type="checkbox"
             checked={neededHint}

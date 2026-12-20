@@ -542,7 +542,7 @@ export function RoadmapClient({
                   key={t.id}
                   type="button"
                   onClick={() => handleToggleActiveTopic(t)}
-                  className="min-h-[34px] px-3 rounded-full bg-[var(--primary)] text-[var(--ink-on-accent)] text-xs font-semibold inline-flex items-center gap-1.5"
+                  className="min-h-[44px] px-3 rounded-full bg-[var(--primary)] text-[var(--ink-on-accent)] text-xs font-semibold inline-flex items-center gap-2"
                 >
                   <span>{t.name}</span>
                   <span className="opacity-70">×</span>
@@ -661,7 +661,7 @@ export function RoadmapClient({
                   key={cat}
                   type="button"
                   onClick={() => setCategoryFilter(cat)}
-                  className={`min-h-[38px] px-3 rounded-[var(--radius-sm)] text-xs font-medium border transition-colors ${
+                  className={`min-h-[44px] px-3 rounded-[var(--radius-sm)] text-xs font-medium border transition-colors ${
                     categoryFilter === cat
                       ? "border-[var(--primary)] bg-[var(--primary)] text-[var(--ink-on-accent)] font-semibold"
                       : "border-[var(--hairline)] bg-[var(--surface)] text-[var(--ink-muted)] hover:text-[var(--ink)]"
@@ -676,7 +676,7 @@ export function RoadmapClient({
               <button
                 type="button"
                 onClick={() => setCollapsedTopics(new Set())}
-                className="min-h-[38px] hover:text-[var(--ink)]"
+                className="min-h-[44px] hover:text-[var(--ink)]"
               >
                 Expand all
               </button>
@@ -685,7 +685,7 @@ export function RoadmapClient({
                 onClick={() =>
                   setCollapsedTopics(new Set(topics.map((t) => t.id)))
                 }
-                className="min-h-[38px] hover:text-[var(--ink)]"
+                className="min-h-[44px] hover:text-[var(--ink)]"
               >
                 Collapse all
               </button>
@@ -773,7 +773,7 @@ export function RoadmapClient({
                       type="button"
                       onClick={() => toggleCollapse(topic.id)}
                       aria-label={isCollapsed ? "Expand topic" : "Collapse topic"}
-                      className="min-w-[38px] min-h-[38px] inline-flex items-center justify-center rounded-[var(--radius-sm)] text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                      className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-[var(--radius-sm)] text-[var(--ink-muted)] hover:text-[var(--ink)]"
                     >
                       {isCollapsed ? (
                         <ChevronRight className="w-4 h-4" />
@@ -791,7 +791,7 @@ export function RoadmapClient({
                           onKeyDown={(e) => {
                             if (e.key === "Enter") handleRenameTopic(topic.id);
                           }}
-                          className="min-h-[36px]"
+                          className="min-h-[44px]"
                         />
                         <Button
                           type="button"
@@ -834,17 +834,17 @@ export function RoadmapClient({
                       type="button"
                       onClick={() => moveTopic(topic.id, -1)}
                       aria-label="Move topic up"
-                      className="min-w-[34px] min-h-[34px] inline-flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                      className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink)]"
                     >
-                      <ArrowUp className="w-3.5 h-3.5" />
+                      <ArrowUp className="w-4 h-4" strokeWidth={1.75} />
                     </button>
                     <button
                       type="button"
                       onClick={() => moveTopic(topic.id, 1)}
                       aria-label="Move topic down"
-                      className="min-w-[34px] min-h-[34px] inline-flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                      className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink)]"
                     >
-                      <ArrowDown className="w-3.5 h-3.5" />
+                      <ArrowDown className="w-4 h-4" strokeWidth={1.75} />
                     </button>
                     <button
                       type="button"
@@ -853,17 +853,17 @@ export function RoadmapClient({
                         setEditTopicName(topic.name);
                       }}
                       aria-label="Rename topic"
-                      className="min-w-[34px] min-h-[34px] inline-flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                      className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink)]"
                     >
-                      <Edit3 className="w-3.5 h-3.5" />
+                      <Edit3 className="w-4 h-4" strokeWidth={1.75} />
                     </button>
                     <button
                       type="button"
                       onClick={() => handleDeleteTopic(topic.id)}
                       aria-label="Delete topic"
-                      className="min-w-[34px] min-h-[34px] inline-flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--primary-text)]"
+                      className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--primary-text)]"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <Trash2 className="w-4 h-4" strokeWidth={1.75} />
                     </button>
                   </div>
                 </div>
@@ -1067,33 +1067,33 @@ export function RoadmapClient({
                               type="button"
                               onClick={() => startEditItem(item)}
                               aria-label="Edit item"
-                              className="min-w-[34px] min-h-[34px] inline-flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                              className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink)]"
                             >
-                              <Edit3 className="w-3.5 h-3.5" />
+                              <Edit3 className="w-4 h-4" strokeWidth={1.75} />
                             </button>
                             <button
                               type="button"
                               onClick={() => moveItem(topic.id, item.id, -1)}
                               aria-label="Move item up"
-                              className="min-w-[34px] min-h-[34px] inline-flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                              className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink)]"
                             >
-                              <ArrowUp className="w-3.5 h-3.5" />
+                              <ArrowUp className="w-4 h-4" strokeWidth={1.75} />
                             </button>
                             <button
                               type="button"
                               onClick={() => moveItem(topic.id, item.id, 1)}
                               aria-label="Move item down"
-                              className="min-w-[34px] min-h-[34px] inline-flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink)]"
+                              className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink)]"
                             >
-                              <ArrowDown className="w-3.5 h-3.5" />
+                              <ArrowDown className="w-4 h-4" strokeWidth={1.75} />
                             </button>
                             <button
                               type="button"
                               onClick={() => handleDeleteItem(item)}
                               aria-label="Delete item"
-                              className="min-w-[34px] min-h-[34px] inline-flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--primary-text)]"
+                              className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--primary-text)]"
                             >
-                              <Trash2 className="w-3.5 h-3.5" />
+                              <Trash2 className="w-4 h-4" strokeWidth={1.75} />
                             </button>
                           </div>
                         </ListRow>

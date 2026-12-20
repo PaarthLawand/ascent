@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import type { WinItem } from "@/lib/stats";
 import { Sheet } from "./ui/Sheet";
 import { Button } from "./ui/Button";
@@ -9,6 +10,7 @@ interface AimlessDrawerProps {
   open: boolean;
   onClose: () => void;
   onStartFloor: () => void;
+  letterToSelf: string | null;
   totals: {
     problemsSolved: number;
     cardsMastered: number;
@@ -23,6 +25,7 @@ export function AimlessDrawer({
   open,
   onClose,
   onStartFloor,
+  letterToSelf,
   totals,
   recentWins,
 }: AimlessDrawerProps) {
@@ -30,10 +33,27 @@ export function AimlessDrawer({
     <Sheet
       open={open}
       onClose={onClose}
-      title="You are not starting from zero"
+      title="Rough day"
       subtitle="On low-energy days, your only job is to keep the floor intact."
     >
       <div className="space-y-5">
+        {/* Letter to myself */}
+        {letterToSelf && letterToSelf.trim() ? (
+          <blockquote className="rounded-[var(--radius-md)] bg-[var(--surface)] border border-[var(--hairline)] p-4 font-display text-lg text-[var(--ink)] leading-snug whitespace-pre-line measure">
+            {letterToSelf}
+          </blockquote>
+        ) : (
+          <div className="rounded-[var(--radius-md)] bg-[var(--surface)] border border-[var(--hairline)] p-4">
+            <Link
+              href="/settings"
+              onClick={onClose}
+              className="text-sm text-[var(--primary-text)] hover:underline"
+            >
+              Write a note to yourself for days like this
+            </Link>
+          </div>
+        )}
+
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-y-4 gap-x-6 py-3 border-t border-b border-[var(--hairline)]">
           <div>
             <div className="font-display text-2xl font-semibold text-[var(--ink)] tabular-nums">
