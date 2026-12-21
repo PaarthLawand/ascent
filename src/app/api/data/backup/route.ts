@@ -18,6 +18,7 @@ import {
   weeklyReviews,
 } from "@/db/schema";
 import { todayStr } from "@/lib/date";
+import { eq } from "drizzle-orm";
 
 export async function GET() {
   ensureTablesExist();
@@ -42,6 +43,14 @@ export async function GET() {
       settings: db.select().from(settings).all(),
     },
   };
+
+  const currentSettings = db.select().from(settings).limit(1).get();
+  if (currentSettings) {
+    db.update(settings)
+      .set({ lastBackupAt: new Date().toISOString() })
+      .where(eq(settings.id, currentSettings.id))
+      .run();
+  }
 
   return new NextResponse(JSON.stringify(backup, null, 2), {
     status: 200,

@@ -23,6 +23,7 @@ export interface SettingsDTO {
   targetApplyDate: string | null;
   targetReadyDate: string | null;
   letterToSelf: string | null;
+  lastBackupAt: string | null;
 }
 
 async function clearClientState() {
@@ -54,7 +55,13 @@ async function clearClientState() {
   }
 }
 
-export function SettingsClient({ initial }: { initial: SettingsDTO }) {
+export function SettingsClient({
+  initial,
+  showVolumeWarning = false,
+}: {
+  initial: SettingsDTO;
+  showVolumeWarning?: boolean;
+}) {
   const router = useRouter();
   const [dailyMinutes, setDailyMinutes] = useState(
     initial.dailyMinutesAvailable
@@ -191,7 +198,22 @@ export function SettingsClient({ initial }: { initial: SettingsDTO }) {
     router.refresh();
   }
 
+  const [lastBackupAt, setLastBackupAt] = useState<string | null>(
+    initial.lastBackupAt
+  );
+
+  const backupOlderThan7Days =
+    !lastBackupAt ||
+    Date.now() - new Date(lastBackupAt).getTime() > 7 * 24 * 60 * 60 * 1000;
+
+  async function handleSignOut() {
+    await fetch("/api/auth/logout", { method: "POST" });
+    await clearClientState();
+    window.location.href = "/login";
+  }
+
   function handleDownloadBackup() {
+    setLastBackupAt(new Date().toISOString());
     window.location.href = "/api/data/backup";
   }
 
@@ -265,6 +287,12 @@ export function SettingsClient({ initial }: { initial: SettingsDTO }) {
           Preferences, rest days, target dates, and data management.
         </p>
       </header>
+
+      {showVolumeWarning && (
+        <p className="text-xs text-[var(--ink)] bg-[var(--attention-soft)] border border-[var(--attention)] rounded-[var(--radius-sm)] px-3 py-2.5">
+          Data may not survive a redeploy. Check your volume.
+        </p>
+      )}
 
       {notice && (
         <p className="text-xs text-[var(--ink)] bg-[var(--highlight-soft)] border border-[var(--highlight)] rounded-[var(--radius-sm)] px-3 py-2.5">
@@ -488,6 +516,13 @@ export function SettingsClient({ initial }: { initial: SettingsDTO }) {
       {/* Data Section */}
       <section className="border-t border-[var(--hairline)] pt-6 space-y-2">
         <h2 className="text-base font-semibold text-[var(--ink)] mb-1">Data</h2>
+        <p className="text-xs text-[var(--ink-muted)] tabular-nums">
+          Last backup:{" "}
+          {lastBackupAt ? lastBackupAt.slice(0, 10) : "No backup yet"}
+          {backupOlderThan7Days
+            ? " — consider downloading a fresh backup."
+            : ""}
+        </p>
         <div className="border-t border-[var(--hairline)]">
           <ListRow className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
@@ -581,6 +616,19 @@ export function SettingsClient({ initial }: { initial: SettingsDTO }) {
             </Button>
           </ListRow>
         </div>
+      </section>
+
+      {/* Account */}
+      <section className="border-t border-[var(--hairline)] pt-6 flex items-center justify-between gap-4">
+        <div>
+          <h2 className="text-base font-semibold text-[var(--ink)]">Session</h2>
+          <p className="text-xs text-[var(--ink-muted)]">
+            Sign out and clear cached data on this device.
+          </p>
+        </div>
+        <Button type="button" size="sm" variant="secondary" onClick={handleSignOut}>
+          Sign out
+        </Button>
       </section>
 
       {/* Restore Confirmation Sheet */}

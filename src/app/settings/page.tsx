@@ -1,4 +1,4 @@
-import { db } from "@/db";
+import { db, shouldShowVolumeWarning } from "@/db";
 import { ensureTablesExist } from "@/db/seed";
 import { settings } from "@/db/schema";
 import { SettingsClient, type SettingsDTO } from "@/components/SettingsClient";
@@ -18,7 +18,13 @@ export default function SettingsPage() {
     targetApplyDate: row?.targetApplyDate ?? null,
     targetReadyDate: row?.targetReadyDate ?? null,
     letterToSelf: row?.letterToSelf ?? null,
+    lastBackupAt: row?.lastBackupAt ?? null,
   };
 
-  return <SettingsClient initial={initial} />;
+  return (
+    <SettingsClient
+      initial={initial}
+      showVolumeWarning={shouldShowVolumeWarning()}
+    />
+  );
 }

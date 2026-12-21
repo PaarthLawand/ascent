@@ -29,12 +29,16 @@ const NAV_ITEMS = [
 
 export function NavShell({
   children,
+  signedIn = true,
   worldReadinessPct = 0,
   worldMilestones = [],
+  backupReminderDue = false,
 }: {
   children: React.ReactNode;
+  signedIn?: boolean;
   worldReadinessPct?: number;
   worldMilestones?: WorldFlag[];
+  backupReminderDue?: boolean;
 }) {
   const pathname = usePathname();
   const [gapModalOpen, setGapModalOpen] = useState(false);
@@ -157,9 +161,15 @@ export function NavShell({
             <Link
               href="/settings"
               aria-label="Settings"
-              className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-[var(--radius-md)] text-[var(--ink-muted)] hover:text-[var(--ink)] transition-colors"
+              className="relative min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-[var(--radius-md)] text-[var(--ink-muted)] hover:text-[var(--ink)] transition-colors"
             >
-              <SettingsIcon className="w-4 h-4" />
+              <SettingsIcon className="w-4 h-4" strokeWidth={1.75} />
+              {signedIn && backupReminderDue && (
+                <span
+                  aria-label="Backup reminder"
+                  className="absolute top-2.5 right-2.5 w-2 h-2 rounded-full bg-[var(--attention)]"
+                />
+              )}
             </Link>
 
             <button
@@ -184,46 +194,50 @@ export function NavShell({
       </main>
 
       {/* Single Clear Floating Quick-Log Action */}
-      <button
-        type="button"
-        onClick={() => setLogModalOpen(true)}
-        aria-label="Quick log work"
-        style={{ bottom: "calc(5rem + env(safe-area-inset-bottom, 0px))" }}
-        className="fixed right-4 md:right-8 md:bottom-8 z-40 min-h-[48px] px-4 rounded-full bg-[var(--primary)] text-[var(--ink-on-accent)] font-semibold text-sm inline-flex items-center gap-2 border border-[var(--hairline)] shadow-sm hover:opacity-95 transition-transform active:scale-[0.97]"
-      >
-        <Plus className="w-4 h-4" strokeWidth={1.75} />
-        <span>Log</span>
-      </button>
+      {signedIn && (
+        <button
+          type="button"
+          onClick={() => setLogModalOpen(true)}
+          aria-label="Quick log work"
+          style={{ bottom: "calc(5rem + env(safe-area-inset-bottom, 0px))" }}
+          className="fixed right-4 md:right-8 md:bottom-8 z-40 min-h-[48px] px-4 rounded-full bg-[var(--primary)] text-[var(--ink-on-accent)] font-semibold text-sm inline-flex items-center gap-2 border border-[var(--hairline)] shadow-sm hover:opacity-95 transition-transform active:scale-[0.97]"
+        >
+          <Plus className="w-4 h-4" strokeWidth={1.75} />
+          <span>Log</span>
+        </button>
+      )}
 
       {/* Mobile Bottom Nav */}
-      <nav
-        aria-label="Mobile navigation"
-        className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t border-[var(--hairline)] bg-[var(--surface)] pb-safe"
-      >
-        <div className="grid grid-cols-5 items-center h-16 max-w-lg mx-auto">
-          {NAV_ITEMS.map((item) => {
-            const active =
-              item.href === "/"
-                ? pathname === "/"
-                : pathname.startsWith(item.href);
-            const Icon = item.icon;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`min-h-[44px] flex flex-col items-center justify-center gap-1 text-xs ${
-                  active
-                    ? "text-[var(--primary-text)] font-semibold"
-                    : "text-[var(--ink-muted)]"
-                }`}
-              >
-                <Icon className="w-5 h-5" strokeWidth={1.75} />
-                <span>{item.label}</span>
-              </Link>
-            );
-          })}
-        </div>
-      </nav>
+      {signedIn && (
+        <nav
+          aria-label="Mobile navigation"
+          className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t border-[var(--hairline)] bg-[var(--surface)] pb-safe"
+        >
+          <div className="grid grid-cols-5 items-center h-16 max-w-lg mx-auto">
+            {NAV_ITEMS.map((item) => {
+              const active =
+                item.href === "/"
+                  ? pathname === "/"
+                  : pathname.startsWith(item.href);
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={`min-h-[44px] flex flex-col items-center justify-center gap-1 text-xs ${
+                    active
+                      ? "text-[var(--primary-text)] font-semibold"
+                      : "text-[var(--ink-muted)]"
+                  }`}
+                >
+                  <Icon className="w-5 h-5" strokeWidth={1.75} />
+                  <span>{item.label}</span>
+                </Link>
+              );
+            })}
+          </div>
+        </nav>
+      )}
 
       <QuickLogModal
         open={logModalOpen}

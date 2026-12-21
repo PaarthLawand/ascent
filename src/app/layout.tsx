@@ -4,8 +4,9 @@ import "./globals.css";
 import { NavShell } from "@/components/NavShell";
 import { db } from "@/db";
 import { ensureTablesExist } from "@/db/seed";
-import { applications, mockEvents, topics } from "@/db/schema";
+import { applications, mockEvents, settings, topics } from "@/db/schema";
 import { getReadinessSummary } from "@/lib/stats";
+import { isAuthenticated } from "@/lib/auth";
 import { gte } from "drizzle-orm";
 import type { WorldFlag } from "@/components/WorldScene";
 
@@ -43,29 +44,46 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
   let worldReadinessPct = 0;
   let worldMilestones: WorldFlag[] = [];
+  let backupReminderDue = false;
+  let signedIn = false;
 
   try {
-    ensureTablesExist();
-    worldReadinessPct = getReadinessSummary().overallPct;
-    const solidTopics = db
-      .select({ id: topics.id })
-      .from(topics)
-      .where(gte(topics.masteryLevel, 3))
-      .all();
-    const mocks = db.select({ id: mockEvents.id }).from(mockEvents).all();
-    const apps = db.select({ id: applications.id }).from(applications).all();
-    worldMilestones = [
-      ...solidTopics.map((t) => ({ id: `t-${t.id}`, kind: "topic" as const })),
-      ...mocks.map((m) => ({ id: `m-${m.id}`, kind: "mock" as const })),
-      ...apps.map((a) => ({ id: `a-${a.id}`, kind: "application" as const })),
-    ];
+    signedIn = await isAuthenticated();
+    if (signedIn) {
+      ensureTablesExist();
+      worldReadinessPct = getReadinessSummary().overallPct;
+      const solidTopics = db
+        .select({ id: topics.id })
+        .from(topics)
+        .where(gte(topics.masteryLevel, 3))
+        .all();
+      const mocks = db.select({ id: mockEvents.id }).from(mockEvents).all();
+      const apps = db.select({ id: applications.id }).from(applications).all();
+      worldMilestones = [
+        ...solidTopics.map((t) => ({ id: `t-${t.id}`, kind: "topic" as const })),
+        ...mocks.map((m) => ({ id: `m-${m.id}`, kind: "mock" as const })),
+        ...apps.map((a) => ({ id: `a-${a.id}`, kind: "application" as const })),
+      ];
+
+      const row = db
+        .select({ lastBackupAt: settings.lastBackupAt })
+        .from(settings)
+        .limit(1)
+        .get();
+      if (!row?.lastBackupAt) {
+        backupReminderDue = true;
+      } else {
+        const ageMs = Date.now() - new Date(row.lastBackupAt).getTime();
+        backupReminderDue = ageMs > 7 * 24 * 60 * 60 * 1000;
+      }
+    }
   } catch {
     // Fallback cleanly if DB is initializing
   }
@@ -78,8 +96,10 @@ export default function RootLayout({
     >
       <body className="min-h-full">
         <NavShell
+          signedIn={signedIn}
           worldReadinessPct={worldReadinessPct}
           worldMilestones={worldMilestones}
+          backupReminderDue={backupReminderDue}
         >
           {children}
         </NavShell>

@@ -204,7 +204,8 @@ export function ensureTablesExist() {
       target_ready_date TEXT,
       planned_first_item_id INTEGER,
       planned_first_date TEXT,
-      letter_to_self TEXT
+      letter_to_self TEXT,
+      last_backup_at TEXT
     );
     CREATE TABLE IF NOT EXISTS weekly_reviews (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -266,6 +267,9 @@ export function ensureTablesExist() {
   }
   if (!settingsCols.some((c) => c.name === "letter_to_self")) {
     sqlite.exec("ALTER TABLE settings ADD COLUMN letter_to_self TEXT;");
+  }
+  if (!settingsCols.some((c) => c.name === "last_backup_at")) {
+    sqlite.exec("ALTER TABLE settings ADD COLUMN last_backup_at TEXT;");
   }
 
   // Ensure default settings row exists

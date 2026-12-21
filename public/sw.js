@@ -1,5 +1,5 @@
-const CACHE_NAME = "ascent-v2";
-const SHELL_URLS = ["/", "/roadmap", "/readiness", "/gaps", "/proof", "/review"];
+const CACHE_NAME = "ascent-v3";
+const SHELL_URLS = ["/manifest.webmanifest", "/icons/icon.svg", "/login"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -28,10 +28,15 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
+  // Never cache /api/* responses so private user data is never exposed when signed out
+  if (url.pathname.startsWith("/api/")) {
+    return;
+  }
+
   event.respondWith(
     fetch(event.request)
       .then((res) => {
-        if (res.ok) {
+        if (res.ok && !res.redirected) {
           const clone = res.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
         }

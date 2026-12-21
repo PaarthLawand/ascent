@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { db, sqlite } from "@/db";
+import { createSafetySnapshot, db, sqlite } from "@/db";
 import { ensureTablesExist } from "@/db/seed";
 import { settings } from "@/db/schema";
 
@@ -9,6 +9,7 @@ export async function POST(request: Request) {
   const mode = body?.mode as "clear_activity" | "delete_all";
 
   if (mode === "clear_activity") {
+    createSafetySnapshot("before-clear-activity");
     const tx = sqlite.transaction(() => {
       sqlite.exec(`
         DELETE FROM log_entries;
@@ -31,6 +32,7 @@ export async function POST(request: Request) {
   }
 
   if (mode === "delete_all") {
+    createSafetySnapshot("before-delete-all");
     const tx = sqlite.transaction(() => {
       sqlite.exec(`
         DELETE FROM debriefs;

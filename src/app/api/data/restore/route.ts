@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { db, sqlite } from "@/db";
+import { createSafetySnapshot, db, sqlite } from "@/db";
 import { ensureTablesExist } from "@/db/seed";
 import {
   applications,
@@ -30,6 +30,7 @@ export async function POST(request: Request) {
     );
   }
 
+  createSafetySnapshot("before-restore");
   const tx = sqlite.transaction(() => {
     // Clear existing in FK-safe order
     sqlite.exec(`

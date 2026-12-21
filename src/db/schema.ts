@@ -228,6 +228,7 @@ export const settings = sqliteTable("settings", {
   plannedFirstItemId: integer("planned_first_item_id"),
   plannedFirstDate: text("planned_first_date"),
   letterToSelf: text("letter_to_self"),
+  lastBackupAt: text("last_backup_at"),
 });
 
 export const weeklyReviews = sqliteTable("weekly_reviews", {
