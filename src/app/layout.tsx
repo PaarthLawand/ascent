@@ -2,6 +2,12 @@ import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque, Instrument_Sans } from "next/font/google";
 import "./globals.css";
 import { NavShell } from "@/components/NavShell";
+import { db } from "@/db";
+import { ensureTablesExist } from "@/db/seed";
+import { applications, mockEvents, topics } from "@/db/schema";
+import { getReadinessSummary } from "@/lib/stats";
+import { gte } from "drizzle-orm";
+import type { WorldFlag } from "@/components/WorldScene";
 
 const bricolage = Bricolage_Grotesque({
   variable: "--font-display",
@@ -42,6 +48,28 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  let worldReadinessPct = 0;
+  let worldMilestones: WorldFlag[] = [];
+
+  try {
+    ensureTablesExist();
+    worldReadinessPct = getReadinessSummary().overallPct;
+    const solidTopics = db
+      .select({ id: topics.id })
+      .from(topics)
+      .where(gte(topics.masteryLevel, 3))
+      .all();
+    const mocks = db.select({ id: mockEvents.id }).from(mockEvents).all();
+    const apps = db.select({ id: applications.id }).from(applications).all();
+    worldMilestones = [
+      ...solidTopics.map((t) => ({ id: `t-${t.id}`, kind: "topic" as const })),
+      ...mocks.map((m) => ({ id: `m-${m.id}`, kind: "mock" as const })),
+      ...apps.map((a) => ({ id: `a-${a.id}`, kind: "application" as const })),
+    ];
+  } catch {
+    // Fallback cleanly if DB is initializing
+  }
+
   return (
     <html
       lang="en"
@@ -49,7 +77,12 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <body className="min-h-full">
-        <NavShell>{children}</NavShell>
+        <NavShell
+          worldReadinessPct={worldReadinessPct}
+          worldMilestones={worldMilestones}
+        >
+          {children}
+        </NavShell>
       </body>
     </html>
   );

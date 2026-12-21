@@ -20,6 +20,7 @@ import { Button } from "./ui/Button";
 import { Input } from "./ui/Input";
 import { ListRow } from "./ui/ListRow";
 import { useUndoToast } from "./UndoToast";
+import { playCompletionTone } from "@/lib/ambientSound";
 
 interface TodaySessionProps {
   greeting: string;
@@ -63,6 +64,7 @@ export function TodaySession({
   const [completing, setCompleting] = useState(false);
   const [note, setNote] = useState("");
   const [sunNudge, setSunNudge] = useState(false);
+  const [goldenSweep, setGoldenSweep] = useState(false);
   const [aimlessOpen, setAimlessOpen] = useState(false);
   const [stickItem, setStickItem] = useState<SessionRoadmapItem | null>(null);
   const [focusItem, setFocusItem] = useState<SessionRoadmapItem | null>(null);
@@ -104,6 +106,9 @@ export function TodaySession({
       });
       if (res.ok) {
         setSunNudge(true);
+        setGoldenSweep(true);
+        window.setTimeout(() => setGoldenSweep(false), 1600);
+        playCompletionTone();
         setNote("");
         setCompletionData({
           minutes: defaultMins,
@@ -414,6 +419,7 @@ export function TodaySession({
 
   return (
     <div className="space-y-6">
+      {goldenSweep && <div aria-hidden="true" className="golden-sweep-overlay" />}
       <LivingSky
         readinessPct={overallReadinessPct}
         activeDaysLast30={activeDaysLast30}

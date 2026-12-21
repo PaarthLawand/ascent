@@ -291,7 +291,7 @@ export function LivingSky({
       {/* Header Readout */}
       <div className="px-5 pb-5 pt-2 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div className="flex items-baseline gap-3">
-          <span className="font-display text-4xl sm:text-5xl font-semibold text-[var(--ink)] tabular-nums leading-none">
+          <span className="font-display text-5xl sm:text-6xl font-semibold tabular-nums leading-none readiness-numeral">
             {clamped}%
           </span>
           <div>

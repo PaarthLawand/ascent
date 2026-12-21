@@ -134,3 +134,87 @@ h1, h2, h3, .font-display {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Phase 1: Landscape-clipped readiness numeral with solid fallback */
+.readiness-numeral {
+  color: var(--ink);
+}
+
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  .readiness-numeral {
+    background-image: linear-gradient(
+      180deg,
+      var(--highlight) 0%,
+      var(--primary) 58%,
+      var(--ink) 100%
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+}
+
+/* Phase 2: Ambient clock light tints (subtle, AA-safe) */
+:root[data-sky-phase="dawn"] {
+  --sky-top: #32273D;
+  --sky-mid: #74494E;
+}
+
+:root[data-sky-phase="dusk"] {
+  --sky-top: #2B2235;
+  --sky-mid: #8A4F3C;
+}
+
+/* Phase 2: Calm mode overrides */
+:root[data-calm="true"] *,
+:root[data-calm="true"] *::before,
+:root[data-calm="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 120ms !important;
+}
+
+/* Phase 2: Golden-hour sweep (1.5s, GPU transform + opacity only) */
+@keyframes golden-sweep {
+  0% {
+    opacity: 0;
+    transform: translate3d(-100%, 0, 0);
+  }
+  25% {
+    opacity: 0.55;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(100%, 0, 0);
+  }
+}
+
+.golden-sweep-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  background: linear-gradient(
+    110deg,
+    transparent 15%,
+    rgba(255, 194, 26, 0.28) 48%,
+    rgba(255, 107, 26, 0.22) 60%,
+    transparent 85%
+  );
+  animation: golden-sweep 1.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Phase 2: Once-per-day ridge draw reveal */
+@keyframes ridge-draw {
+  from {
+    stroke-dashoffset: 680;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.ridge-reveal {
+  stroke-dasharray: 680;
+  animation: ridge-draw 1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}

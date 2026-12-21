@@ -1,11 +1,27 @@
 import Link from "next/link";
-import { getProofWallData } from "@/lib/stats";
+import { db } from "@/db";
+import { roadmapItems, weeklyReviews } from "@/db/schema";
+import { getProofWallData, getReadinessSummary } from "@/lib/stats";
 import { ListRow } from "@/components/ui/ListRow";
+import { SummitCardShare } from "@/components/SummitCardShare";
+import { desc, eq } from "drizzle-orm";
 
 export const dynamic = "force-dynamic";
 
 export default function ProofWallPage() {
   const { totals, timeline } = getProofWallData();
+  const readiness = getReadinessSummary();
+  const itemsDone = db
+    .select({ id: roadmapItems.id })
+    .from(roadmapItems)
+    .where(eq(roadmapItems.status, "done"))
+    .all().length;
+  const latestReview = db
+    .select({ focus: weeklyReviews.focus })
+    .from(weeklyReviews)
+    .orderBy(desc(weeklyReviews.weekStart), desc(weeklyReviews.id))
+    .limit(1)
+    .get();
 
   const stats = [
     { value: totals.activeDaysLast30, label: "Active days (30d)" },
@@ -26,12 +42,20 @@ export default function ProofWallPage() {
             Evidence of steady work.
           </p>
         </div>
-        <Link
-          href="/logs"
-          className="min-h-[44px] inline-flex items-center text-sm text-[var(--primary-text)] hover:underline shrink-0"
-        >
-          Log history
-        </Link>
+        <div className="flex items-center gap-3 shrink-0">
+          <SummitCardShare
+            readinessPct={readiness.overallPct}
+            activeDays={totals.activeDaysLast30}
+            itemsDone={itemsDone}
+            weeklyFocus={latestReview?.focus ?? null}
+          />
+          <Link
+            href="/logs"
+            className="min-h-[44px] inline-flex items-center text-sm text-[var(--primary-text)] hover:underline shrink-0"
+          >
+            Log history
+          </Link>
+        </div>
       </header>
 
       {/* Large Tabular Totals */}

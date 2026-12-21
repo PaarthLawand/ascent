@@ -7,6 +7,12 @@ import { Sheet } from "./ui/Sheet";
 import { Button } from "./ui/Button";
 import { Input, Select, Textarea } from "./ui/Input";
 import { ListRow } from "./ui/ListRow";
+import {
+  isSoundEnabled,
+  setSoundEnabled,
+  startAmbientWind,
+  stopAmbientWind,
+} from "@/lib/ambientSound";
 
 export interface SettingsDTO {
   dailyMinutesAvailable: number;
@@ -73,6 +79,39 @@ export function SettingsClient({ initial }: { initial: SettingsDTO }) {
 
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [calmMode, setCalmMode] = useState(false);
+  const [soundOn, setSoundOn] = useState(false);
+
+  useEffect(() => {
+    const prefersReduced = window.matchMedia(
+      "(prefers-reduced-motion: reduce)"
+    ).matches;
+    const storedCalm = localStorage.getItem("ascent-calm-mode");
+    setCalmMode(
+      storedCalm === "true" || (storedCalm === null && prefersReduced)
+    );
+    setSoundOn(isSoundEnabled());
+  }, []);
+
+  function toggleCalmMode(next: boolean) {
+    setCalmMode(next);
+    localStorage.setItem("ascent-calm-mode", next ? "true" : "false");
+    if (next) {
+      document.documentElement.setAttribute("data-calm", "true");
+    } else {
+      document.documentElement.removeAttribute("data-calm");
+    }
+  }
+
+  function toggleSound(next: boolean) {
+    setSoundOn(next);
+    setSoundEnabled(next);
+    if (next) {
+      startAmbientWind();
+    } else {
+      stopAmbientWind();
+    }
+  }
 
   // Reset confirmation modal
   const [resetMode, setResetMode] = useState<
@@ -361,6 +400,53 @@ export function SettingsClient({ initial }: { initial: SettingsDTO }) {
               End pause
             </Button>
           )}
+        </section>
+
+        {/* Calm Mode & Ambient Sound */}
+        <section className="space-y-2 border-t border-[var(--hairline)] pt-6">
+          <h2 className="text-base font-semibold text-[var(--ink)]">
+            Motion and sound
+          </h2>
+          <div className="border-t border-[var(--hairline)]">
+            <ListRow className="flex items-center justify-between gap-4">
+              <div>
+                <div className="text-sm font-medium text-[var(--ink)]">
+                  Calm mode
+                </div>
+                <div className="text-xs text-[var(--ink-muted)]">
+                  Static scene, no parallax, no daily reveal, simple crossfades.
+                </div>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant={calmMode ? "primary" : "secondary"}
+                onClick={() => toggleCalmMode(!calmMode)}
+              >
+                {calmMode ? "On" : "Off"}
+              </Button>
+            </ListRow>
+
+            <ListRow className="flex items-center justify-between gap-4">
+              <div>
+                <div className="text-sm font-medium text-[var(--ink)]">
+                  Ambient sound
+                </div>
+                <div className="text-xs text-[var(--ink-muted)]">
+                  Soft wind and a single low tone on session completion. Off by
+                  default.
+                </div>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant={soundOn ? "primary" : "secondary"}
+                onClick={() => toggleSound(!soundOn)}
+              >
+                {soundOn ? "On" : "Off"}
+              </Button>
+            </ListRow>
+          </div>
         </section>
 
         {/* Letter to myself */}

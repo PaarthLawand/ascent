@@ -17,6 +17,7 @@ import {
 import { QuickGapModal } from "./QuickGapModal";
 import { QuickLogModal } from "./QuickLogModal";
 import { UndoToastProvider } from "./UndoToast";
+import { WorldScene, type WorldFlag } from "./WorldScene";
 
 const NAV_ITEMS = [
   { href: "/", label: "Today", icon: Compass },
@@ -26,7 +27,15 @@ const NAV_ITEMS = [
   { href: "/proof", label: "Proof", icon: BarChart2 },
 ];
 
-export function NavShell({ children }: { children: React.ReactNode }) {
+export function NavShell({
+  children,
+  worldReadinessPct = 0,
+  worldMilestones = [],
+}: {
+  children: React.ReactNode;
+  worldReadinessPct?: number;
+  worldMilestones?: WorldFlag[];
+}) {
   const pathname = usePathname();
   const [gapModalOpen, setGapModalOpen] = useState(false);
   const [logModalOpen, setLogModalOpen] = useState(false);
@@ -94,9 +103,15 @@ export function NavShell({ children }: { children: React.ReactNode }) {
 
   return (
     <UndoToastProvider>
-    <div className="min-h-screen flex flex-col bg-[var(--background)] text-[var(--ink)]">
+    <div className="min-h-screen flex flex-col bg-[var(--background)] text-[var(--ink)] relative">
+      {/* Persistent mountain world behind every route */}
+      <WorldScene
+        readinessPct={worldReadinessPct}
+        milestones={worldMilestones}
+      />
+
       {/* Top Bar */}
-      <header className="sticky top-0 z-30 border-b border-[var(--hairline)] bg-[var(--background)]">
+      <header className="sticky top-0 z-30 border-b border-[var(--hairline)] bg-[var(--background)]/92">
         <div className="max-w-2xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-2">
           <Link
             href="/"
@@ -164,7 +179,7 @@ export function NavShell({ children }: { children: React.ReactNode }) {
       </header>
 
       {/* Main Content (extra bottom space so floating Log never overlaps rows) */}
-      <main className="flex-1 max-w-2xl w-full mx-auto px-4 sm:px-6 pt-6 pb-36 md:pb-24">
+      <main className="relative z-10 flex-1 max-w-2xl w-full mx-auto px-4 sm:px-6 pt-6 pb-36 md:pb-24">
         {children}
       </main>
 
