@@ -65,6 +65,7 @@ export function ensureTablesExist() {
       parent_topic_id INTEGER,
       order_index INTEGER NOT NULL DEFAULT 0,
       is_active INTEGER NOT NULL DEFAULT 0,
+      prerequisite_ids TEXT,
       mastery_level INTEGER NOT NULL DEFAULT 0,
       weight INTEGER NOT NULL DEFAULT 3,
       last_practiced_at TEXT,
@@ -228,6 +229,9 @@ export function ensureTablesExist() {
     sqlite.exec(
       "ALTER TABLE topics ADD COLUMN is_active INTEGER NOT NULL DEFAULT 0;"
     );
+  }
+  if (!topicCols.some((c) => c.name === "prerequisite_ids")) {
+    sqlite.exec("ALTER TABLE topics ADD COLUMN prerequisite_ids TEXT;");
   }
 
   const itemCols = sqlite.pragma("table_info(roadmap_items)") as { name: string }[];

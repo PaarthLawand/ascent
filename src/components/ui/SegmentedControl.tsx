@@ -25,7 +25,7 @@ export function SegmentedControl<T extends string>({
     <div
       role="tablist"
       aria-label={ariaLabel}
-      className="grid gap-1 p-1 rounded-[var(--radius-md)] bg-[var(--surface)] border border-[var(--hairline)]"
+      className="grid gap-1 p-1 rounded-[var(--radius-lg)] bg-[var(--raised-2)] border border-[var(--line)]"
       style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
     >
       {options.map((opt) => {
@@ -37,17 +37,17 @@ export function SegmentedControl<T extends string>({
             role="tab"
             aria-selected={active}
             onClick={() => onChange(opt.value)}
-            className={`min-h-[44px] px-2.5 py-1.5 rounded-[calc(var(--radius-md)-2px)] text-left sm:text-center transition-colors ${
+            className={`min-h-[44px] px-3 py-2 rounded-[var(--radius-md)] text-center transition-colors ${
               active
-                ? "bg-[var(--primary)] text-[var(--ink-on-accent)] font-semibold border border-transparent"
-                : "text-[var(--ink-muted)] hover:text-[var(--ink)] border border-transparent"
+                ? "bg-[var(--primary)] text-[var(--ink-on-accent)] font-semibold"
+                : "text-[var(--muted)] hover:text-[var(--text)]"
             }`}
           >
-            <div className="text-xs sm:text-sm leading-tight">{opt.label}</div>
+            <div className="text-[14px] leading-tight">{opt.label}</div>
             {opt.hint && (
               <div
-                className={`text-[11px] font-normal mt-0.5 tabular-nums ${
-                  active ? "text-[var(--ink-on-accent)]/80" : "text-[var(--ink-muted)]"
+                className={`text-[12px] font-normal mt-0.5 tabular-nums ${
+                  active ? "text-[var(--ink-on-accent)]/80" : "text-[var(--muted)]"
                 }`}
               >
                 {opt.hint}

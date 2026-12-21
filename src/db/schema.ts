@@ -50,6 +50,7 @@ export const topics = sqliteTable("topics", {
   parentTopicId: integer("parent_topic_id"),
   orderIndex: integer("order_index").notNull().default(0),
   isActive: integer("is_active", { mode: "boolean" }).notNull().default(false),
+  prerequisiteIds: text("prerequisite_ids"), // JSON array of topic IDs
   masteryLevel: integer("mastery_level").notNull().default(0), // 0-4
   weight: integer("weight").notNull().default(3), // 1-5 importance for interviews
   lastPracticedAt: text("last_practiced_at"),

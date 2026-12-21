@@ -9,7 +9,7 @@ export function ListRow({
 }) {
   return (
     <div
-      className={`py-3.5 border-b border-[var(--hairline)] last:border-b-0 ${className}`}
+      className={`min-h-[56px] py-3 border-b border-[var(--line)] last:border-b-0 ${className}`}
     >
       {children}
     </div>

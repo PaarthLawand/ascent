@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "./ui/Button";
 
@@ -42,6 +42,34 @@ export function CardReviewer({
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
   const [exiting, setExiting] = useState<"left" | "right" | "up" | null>(null);
   const pointerStart = useRef<{ x: number; y: number } | null>(null);
+  const currentCard = cards[index] ?? null;
+
+  // Keyboard shortcuts: Space flips, 1/2/3 rate Got it / Almost / Missed it
+  useEffect(() => {
+    if (!currentCard) return;
+    function onKey(e: KeyboardEvent) {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT")
+      ) {
+        return;
+      }
+      if (e.code === "Space" && !revealed && !exiting) {
+        e.preventDefault();
+        pulseHaptic(8);
+        setRevealed(true);
+      } else if (revealed && !submitting && !exiting) {
+        if (e.key === "1") handleGrade("got_it");
+        else if (e.key === "2") handleGrade("almost");
+        else if (e.key === "3") handleGrade("missed");
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
 
   if (cards.length === 0) {
     return (
@@ -227,8 +255,8 @@ export function CardReviewer({
               <p className="text-sm text-[var(--ink)] whitespace-pre-line measure leading-relaxed">
                 {card.answer}
               </p>
-              <p className="text-xs text-[var(--ink-muted)]">
-                Swipe left (missed), up (almost), right (got it)
+              <p className="text-xs text-[var(--muted)]">
+                Swipe or press 1 (got it), 2 (almost), 3 (missed)
               </p>
             </div>
           )}

@@ -96,17 +96,17 @@ export function FocusMode({ item, onBack, onDone }: FocusModeProps) {
       aria-label={`Focus on ${item.title}`}
       className="fixed inset-0 z-50 bg-[var(--background)] text-[var(--ink)] flex flex-col justify-between p-6 pb-safe"
     >
-      <div className="max-w-xl w-full mx-auto">
+      <div className="max-w-[640px] w-full mx-auto">
         <button
           type="button"
           onClick={handleBack}
-          className="min-h-[44px] px-2 -ml-2 text-sm text-[var(--ink-muted)] hover:text-[var(--ink)]"
+          className="min-h-[44px] px-2 -ml-2 text-sm text-[var(--muted)] hover:text-[var(--text)]"
         >
           Back
         </button>
       </div>
 
-      <div className="max-w-xl w-full mx-auto text-center space-y-6 my-auto">
+      <div className="max-w-[640px] w-full mx-auto text-center space-y-6 my-auto">
         <div className="space-y-2">
           <h1 className="font-display text-2xl sm:text-3xl font-semibold text-[var(--ink)]">
             {item.title}

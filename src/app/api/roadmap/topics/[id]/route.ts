@@ -25,7 +25,14 @@ export async function PATCH(
     parentTopicId: number | null;
     weight: number;
     isActive: boolean;
+    prerequisiteIds: string | null;
   }> = {};
+
+  if (Array.isArray(body?.prerequisiteIds)) {
+    updates.prerequisiteIds = JSON.stringify(
+      body.prerequisiteIds.map((n: unknown) => Number(n)).filter(Number.isFinite)
+    );
+  }
 
   if (typeof body?.name === "string" && body.name.trim()) {
     updates.name = body.name.trim();

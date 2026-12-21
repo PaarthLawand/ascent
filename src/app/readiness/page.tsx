@@ -1,35 +1,39 @@
 import Link from "next/link";
+import { db } from "@/db";
+import { ensureTablesExist } from "@/db/seed";
+import { topics } from "@/db/schema";
 import { getReadinessSummary } from "@/lib/stats";
-import { applyGentleDecay, MASTERY_LABELS } from "@/lib/engine/mastery";
-import { ReadinessView } from "@/components/ReadinessView";
+import { applyGentleDecay } from "@/lib/engine/mastery";
+import { daysBetween, todayStr } from "@/lib/date";
+import { ConstellationCanvas } from "@/components/ConstellationCanvas";
 
 export const dynamic = "force-dynamic";
 
 export default function ReadinessPage() {
+  ensureTablesExist();
   applyGentleDecay();
-  const { overallPct, categories, topics } = getReadinessSummary();
+  const { overallPct, topics: summaryTopics } = getReadinessSummary();
 
-  if (topics.length === 0) {
+  if (summaryTopics.length === 0) {
     return (
       <div className="space-y-6">
         <header>
-          <h1 className="text-2xl font-semibold text-[var(--ink)]">
-            Readiness map
+          <h1 className="font-display text-[28px] font-semibold text-[var(--text)]">
+            Constellation map
           </h1>
-          <p className="text-sm text-[var(--ink-muted)] mt-1 measure">
-            Computed from your roadmap topics, item completion, and revision
-            results.
+          <p className="text-[15px] text-[var(--muted)] mt-1 measure">
+            Each topic becomes a star as you build your roadmap.
           </p>
         </header>
 
-        <section className="rounded-[var(--radius-lg)] bg-[var(--surface)] border border-[var(--hairline)] p-6 space-y-4">
-          <p className="text-sm text-[var(--ink)] measure">
-            Your map is empty. Add topics and items on your roadmap to see your
-            range.
+        <section className="rounded-[var(--radius-lg)] bg-[var(--raised)] border border-[var(--line)] p-6 space-y-4">
+          <p className="text-[15px] text-[var(--text)] measure">
+            Your map is empty. Add topics and items on your roadmap to plot your
+            first stars.
           </p>
           <Link
             href="/roadmap"
-            className="inline-flex items-center justify-center min-h-[44px] px-4 rounded-[var(--radius-md)] bg-[var(--primary)] text-[var(--ink-on-accent)] text-sm font-semibold"
+            className="inline-flex items-center justify-center min-h-[48px] px-5 rounded-[var(--radius-sm)] bg-[var(--primary)] text-[var(--ink-on-accent)] text-[15px] font-semibold"
           >
             Set up roadmap
           </Link>
@@ -38,27 +42,50 @@ export default function ReadinessPage() {
     );
   }
 
-  const weakIds = [...topics]
-    .filter((t) => t.masteryLevel <= 1)
-    .sort((a, b) => {
-      if (a.masteryLevel !== b.masteryLevel)
-        return a.masteryLevel - b.masteryLevel;
-      return b.weight - a.weight;
-    })
-    .slice(0, 4)
-    .map((t) => t.id);
+  const today = todayStr();
+  const rawTopics = db.select().from(topics).all();
+  const rawById = new Map(rawTopics.map((t) => [t.id, t]));
 
-  const enrichedTopics = topics.map((t) => ({
-    ...t,
-    label: MASTERY_LABELS[t.masteryLevel] ?? "Not started",
-  }));
+  const starTopics = summaryTopics.map((t) => {
+    const raw = rawById.get(t.id);
+    let prereqs: number[] = [];
+    if (raw?.prerequisiteIds) {
+      try {
+        prereqs = JSON.parse(raw.prerequisiteIds) as number[];
+      } catch {
+        prereqs = [];
+      }
+    }
+    const untouched14Days = Boolean(
+      raw?.lastPracticedAt &&
+        daysBetween(raw.lastPracticedAt.slice(0, 10), today) >= 14
+    );
+    return {
+      id: t.id,
+      name: t.name,
+      category: t.category,
+      masteryLevel: t.masteryLevel,
+      isActive: Boolean(raw?.isActive),
+      itemsDone: t.itemsDone,
+      itemsTotal: t.itemsTotal,
+      topicPct: t.topicPct,
+      untouched14Days,
+      prerequisiteIds: prereqs,
+    };
+  });
 
   return (
-    <ReadinessView
-      overallPct={overallPct}
-      categories={categories}
-      topics={enrichedTopics}
-      weakIds={weakIds}
-    />
+    <div className="space-y-6">
+      <header className="space-y-1">
+        <h1 className="font-display text-[28px] font-semibold text-[var(--text)]">
+          Constellation map
+        </h1>
+        <p className="text-[14px] text-[var(--muted)] tabular-nums">
+          {overallPct}% overall across {starTopics.length} stars
+        </p>
+      </header>
+
+      <ConstellationCanvas topics={starTopics} />
+    </div>
   );
 }

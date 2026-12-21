@@ -3,11 +3,12 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ExternalLink } from "lucide-react";
+import { BookOpen, Code2, Wrench, RotateCcw } from "lucide-react";
 import type { SessionRoadmapItem, TodaySessionPlan } from "@/lib/engine/session";
 import type { WinItem } from "@/lib/stats";
 import { daysBetween } from "@/lib/date";
-import { LivingSky, type SkyMilestoneFlag } from "./LivingSky";
+import { ActiveDots30 } from "./ActiveDots30";
+import { Sparkline8W } from "./Sparkline8W";
 import { CardReviewer } from "./CardReviewer";
 import { ItemRevisionReviewer } from "./ItemRevisionReviewer";
 import { AimlessDrawer } from "./AimlessDrawer";
@@ -25,10 +26,13 @@ import { playCompletionTone } from "@/lib/ambientSound";
 interface TodaySessionProps {
   greeting: string;
   activeDaysLast30: number;
+  activeDatesArray: string[];
+  last30Dates: string[];
+  sparkline8W: number[];
+  itemsDoneThisWeek: number;
+  cardsDueCount: number;
   loggedMinutesToday: number;
   overallReadinessPct: number;
-  nextWaypoint: string | null;
-  milestones: SkyMilestoneFlag[];
   plan: TodaySessionPlan;
   proofTotals: {
     problemsSolved: number;
@@ -40,13 +44,22 @@ interface TodaySessionProps {
   recentWins: WinItem[];
 }
 
+function getTypeIcon(type: string) {
+  if (type === "practice") return Code2;
+  if (type === "project") return Wrench;
+  if (type === "revise") return RotateCcw;
+  return BookOpen;
+}
+
 export function TodaySession({
   greeting,
-  activeDaysLast30,
+  activeDatesArray,
+  last30Dates,
+  sparkline8W,
+  itemsDoneThisWeek,
+  cardsDueCount,
   loggedMinutesToday,
   overallReadinessPct,
-  nextWaypoint,
-  milestones,
   plan,
   proofTotals,
   recentWins,
@@ -63,8 +76,7 @@ export function TodaySession({
   const [planTomorrowOpen, setPlanTomorrowOpen] = useState(false);
   const [completing, setCompleting] = useState(false);
   const [note, setNote] = useState("");
-  const [sunNudge, setSunNudge] = useState(false);
-  const [goldenSweep, setGoldenSweep] = useState(false);
+  const [flare, setFlare] = useState(false);
   const [aimlessOpen, setAimlessOpen] = useState(false);
   const [stickItem, setStickItem] = useState<SessionRoadmapItem | null>(null);
   const [focusItem, setFocusItem] = useState<SessionRoadmapItem | null>(null);
@@ -79,7 +91,8 @@ export function TodaySession({
     number | null
   >(null);
 
-  // Target date gentle countdown lines
+  const activeDateSet = new Set(activeDatesArray);
+
   const countdownLines: string[] = [];
   if (plan.targetApplyDate) {
     const d = daysBetween(plan.today, plan.targetApplyDate);
@@ -105,9 +118,8 @@ export function TodaySession({
         }),
       });
       if (res.ok) {
-        setSunNudge(true);
-        setGoldenSweep(true);
-        window.setTimeout(() => setGoldenSweep(false), 1600);
+        setFlare(true);
+        window.setTimeout(() => setFlare(false), 1250);
         playCompletionTone();
         setNote("");
         setCompletionData({
@@ -133,17 +145,8 @@ export function TodaySession({
       body: JSON.stringify({ status }),
     });
     if (status === "done") {
-      if (typeof navigator !== "undefined" && "vibrate" in navigator) {
-        try {
-          navigator.vibrate(14);
-        } catch {
-          // ignore
-        }
-      }
       setItemsDoneCount((c) => c + 1);
-      if (elapsedMinutes) {
-        setPendingFocusCompletion(elapsedMinutes);
-      }
+      if (elapsedMinutes) setPendingFocusCompletion(elapsedMinutes);
       setStickItem(item);
     }
     router.refresh();
@@ -189,28 +192,6 @@ export function TodaySession({
     router.refresh();
   }
 
-  async function handleActivateNextTopic(topicId: number, oldTopicId?: number) {
-    if (oldTopicId) {
-      await fetch(`/api/roadmap/topics/${oldTopicId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ isActive: false }),
-      });
-    }
-    const res = await fetch(`/api/roadmap/topics/${topicId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ isActive: true }),
-    });
-    if (!res.ok) {
-      const d = await res.json().catch(() => ({}));
-      showToast(d.error || "Pause an active topic first.");
-    } else {
-      showToast("Topic activated for Today");
-    }
-    router.refresh();
-  }
-
   async function handleFocusDone(item: SessionRoadmapItem, elapsedMin: number) {
     setFocusItem(null);
     await markItemStatus(item, "done", elapsedMin);
@@ -219,7 +200,8 @@ export function TodaySession({
   function handleStickClose() {
     setStickItem(null);
     if (pendingFocusCompletion !== null) {
-      setSunNudge(true);
+      setFlare(true);
+      window.setTimeout(() => setFlare(false), 1250);
       setCompletionData({
         minutes: pendingFocusCompletion,
         itemsDone: Math.max(1, itemsDoneCount),
@@ -229,149 +211,8 @@ export function TodaySession({
     }
   }
 
-  // Empty roadmap & nothing due
-  if (
-    !plan.hasRoadmap &&
-    plan.floor.revisions.length === 0 &&
-    plan.floor.cards.length === 0
-  ) {
-    return (
-      <div className="space-y-8">
-        <LivingSky
-          readinessPct={overallReadinessPct}
-          activeDaysLast30={activeDaysLast30}
-          loggedMinutesToday={loggedMinutesToday}
-          greeting={greeting}
-          nextWaypoint={null}
-          milestones={milestones}
-        />
-
-        <section className="rounded-[var(--radius-lg)] bg-[var(--surface)] border border-[var(--hairline)] p-6 space-y-4">
-          <div className="space-y-1.5 measure">
-            <h2 className="text-lg font-semibold text-[var(--ink)]">
-              Set up your roadmap
-            </h2>
-            <p className="text-sm text-[var(--ink-muted)]">
-              Add your own topics and study items, import an outline, or start
-              from a light topic template.
-            </p>
-          </div>
-          <Link
-            href="/roadmap"
-            className="inline-flex items-center justify-center min-h-[44px] px-4 rounded-[var(--radius-md)] bg-[var(--primary)] text-[var(--ink-on-accent)] text-sm font-semibold hover:opacity-90 transition-colors"
-          >
-            Open roadmap
-          </Link>
-        </section>
-      </div>
-    );
-  }
-
-  // Rest day / Pause mode
-  if (plan.isPaused) {
-    return (
-      <div className="space-y-6">
-        <LivingSky
-          readinessPct={overallReadinessPct}
-          activeDaysLast30={activeDaysLast30}
-          loggedMinutesToday={loggedMinutesToday}
-          greeting={greeting}
-          nextWaypoint={null}
-          milestones={milestones}
-          isComebackMode
-        />
-        <section className="rounded-[var(--radius-lg)] bg-[var(--surface)] border border-[var(--hairline)] p-6 space-y-3">
-          <h2 className="text-lg font-semibold text-[var(--ink)]">
-            Resting{plan.pauseEndDate ? ` through ${plan.pauseEndDate}` : ""}
-          </h2>
-          <p className="text-sm text-[var(--ink-muted)] measure">
-            Nothing is due while you are paused. Your active-days count stays
-            unchanged and revisions shift forward.
-          </p>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={handleEndPause}
-          >
-            Resume today
-          </Button>
-        </section>
-      </div>
-    );
-  }
-
-  // Comeback Mode: soft dawn haze, calm copy
-  if (plan.isComebackMode) {
-    return (
-      <div className="space-y-6">
-        <LivingSky
-          readinessPct={overallReadinessPct}
-          activeDaysLast30={activeDaysLast30}
-          loggedMinutesToday={loggedMinutesToday}
-          greeting={greeting}
-          nextWaypoint={nextWaypoint}
-          milestones={milestones}
-          isComebackMode
-          sunNudge={sunNudge}
-        />
-
-        <section className="space-y-2">
-          <ItemRevisionReviewer revisions={plan.floor.revisions} hideCount />
-          {plan.floor.cards.length > 0 && (
-            <CardReviewer cards={plan.floor.cards} hideCount />
-          )}
-
-          {plan.floor.items.map((item) => (
-            <RoadmapRow
-              key={item.id}
-              item={item}
-              onFocus={setFocusItem}
-              onStatus={markItemStatus}
-              onNotToday={handleNotToday}
-            />
-          ))}
-        </section>
-
-        <div className="space-y-3 pt-2">
-          <Input
-            type="text"
-            placeholder="Optional session note"
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-          />
-          <Button
-            type="button"
-            variant="primary"
-            className="w-full"
-            disabled={completing}
-            onClick={() => completeTier("floor")}
-          >
-            {completing ? "Saving..." : "Start 15-minute restart"}
-          </Button>
-        </div>
-
-        <FocusMode
-          item={focusItem}
-          onBack={() => {
-            setFocusItem(null);
-            router.refresh();
-          }}
-          onDone={handleFocusDone}
-        />
-
-        <DidItStickModal
-          open={stickItem !== null}
-          onClose={handleStickClose}
-          item={stickItem}
-        />
-      </div>
-    );
-  }
-
-  // Rebuild session items/revisions to fit chosen time budget (3 min per revision, default 30 min per item, max 15% overage)
+  // Fit to chosen time budget
   const capMinutes = Math.round(timeBudget * 1.15);
-
   function fitToBudget(
     revs: typeof plan.standard.revisions,
     items: typeof plan.standard.items
@@ -392,7 +233,7 @@ export function TodaySession({
         used += est;
       }
     }
-    return { fittedRevs, fittedItems, used };
+    return { fittedRevs, fittedItems };
   }
 
   const standardFit = fitToBudget(plan.standard.revisions, plan.allPendingItems);
@@ -417,68 +258,261 @@ export function TodaySession({
       ? stretchFit.fittedItems
       : plan.stretch.items;
 
-  return (
-    <div className="space-y-6">
-      {goldenSweep && <div aria-hidden="true" className="golden-sweep-overlay" />}
-      <LivingSky
-        readinessPct={overallReadinessPct}
-        activeDaysLast30={activeDaysLast30}
-        loggedMinutesToday={loggedMinutesToday}
-        greeting={greeting}
-        nextWaypoint={nextWaypoint}
-        milestones={milestones}
-        sunNudge={sunNudge}
-      />
+  // Primary "Your first step" item
+  const firstStep = plan.plannedFirstItem ?? currentItems[0] ?? null;
 
-      {/* Last week's focus reminder */}
+  // Empty state
+  if (
+    !plan.hasRoadmap &&
+    plan.floor.revisions.length === 0 &&
+    plan.floor.cards.length === 0
+  ) {
+    return (
+      <div className="space-y-8 ritual-fade">
+        <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <h1 className="font-display text-[28px] font-semibold text-[var(--text)]">
+            {greeting}
+          </h1>
+          <ActiveDots30 activeDates={activeDateSet} allDates={last30Dates} />
+        </header>
+
+        <section className="flex items-end gap-4">
+          <span className="font-display text-[72px] font-semibold leading-none text-[var(--text)] tabular-nums">
+            0%
+          </span>
+          <span className="text-[15px] text-[var(--muted)] pb-2">ready</span>
+        </section>
+
+        <section className="rounded-[var(--radius-lg)] bg-[var(--raised)] border border-[var(--line)] p-6 space-y-4">
+          <h2 className="font-display text-[22px] font-semibold text-[var(--text)]">
+            Set up your roadmap
+          </h2>
+          <p className="text-[15px] text-[var(--muted)] measure">
+            Add your own topics and study items, import an outline, or start
+            from a light topic template.
+          </p>
+          <Link
+            href="/roadmap"
+            className="inline-flex items-center justify-center min-h-[48px] px-5 rounded-[var(--radius-sm)] bg-[var(--primary)] text-[var(--ink-on-accent)] text-[15px] font-semibold"
+          >
+            Open roadmap
+          </Link>
+        </section>
+      </div>
+    );
+  }
+
+  // Rest day / Pause mode
+  if (plan.isPaused) {
+    return (
+      <div className="space-y-6">
+        <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <h1 className="font-display text-[28px] font-semibold text-[var(--text)]">
+            {greeting}
+          </h1>
+          <ActiveDots30 activeDates={activeDateSet} allDates={last30Dates} />
+        </header>
+        <section className="rounded-[var(--radius-lg)] bg-[var(--raised)] border border-[var(--line)] p-6 space-y-3">
+          <h2 className="font-display text-[22px] font-semibold text-[var(--text)]">
+            Resting{plan.pauseEndDate ? ` through ${plan.pauseEndDate}` : ""}
+          </h2>
+          <p className="text-[15px] text-[var(--muted)] measure">
+            Nothing is due while you are paused. Your active days stay unchanged
+            and revisions shift forward.
+          </p>
+          <Button type="button" variant="secondary" onClick={handleEndPause}>
+            Resume today
+          </Button>
+        </section>
+      </div>
+    );
+  }
+
+  // Comeback mode
+  if (plan.isComebackMode) {
+    return (
+      <div className="space-y-6 ritual-fade">
+        <header className="space-y-1">
+          <h1 className="font-display text-[28px] font-semibold text-[var(--text)]">
+            Welcome back
+          </h1>
+          <p className="text-[15px] text-[var(--muted)]">
+            Here is a 15-minute restart.
+          </p>
+        </header>
+
+        {firstStep && (
+          <section className="rounded-[var(--radius-lg)] bg-[var(--raised)] border border-[var(--line)] p-6 space-y-3">
+            <div className="text-[12px] text-[var(--muted)]">Your first step</div>
+            <h2 className="font-display text-[28px] font-semibold text-[var(--text)] leading-tight">
+              {firstStep.title}
+            </h2>
+            <p className="text-[14px] text-[var(--muted)]">
+              {firstStep.topicName}
+              {firstStep.estimatedMinutes ? `, ${firstStep.estimatedMinutes} min` : ""}
+            </p>
+            <Button
+              type="button"
+              variant="primary"
+              size="lg"
+              onClick={() => setFocusItem(firstStep)}
+            >
+              Start
+            </Button>
+          </section>
+        )}
+
+        <Button
+          type="button"
+          variant="secondary"
+          className="w-full"
+          disabled={completing}
+          onClick={() => completeTier("floor")}
+        >
+          Complete 15-minute restart
+        </Button>
+
+        <FocusMode
+          item={focusItem}
+          onBack={() => {
+            setFocusItem(null);
+            router.refresh();
+          }}
+          onDone={handleFocusDone}
+        />
+        <DidItStickModal
+          open={stickItem !== null}
+          onClose={handleStickClose}
+          item={stickItem}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-8">
+      {flare && <div aria-hidden="true" className="session-flare-overlay" />}
+
+      {/* Header: greeting left, 30 active dots right */}
+      <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="font-display text-[28px] font-semibold text-[var(--text)] leading-tight">
+            {greeting}
+          </h1>
+          {loggedMinutesToday > 0 && (
+            <p className="text-[14px] text-[var(--muted)] tabular-nums mt-0.5">
+              {loggedMinutesToday} min logged today
+            </p>
+          )}
+        </div>
+        <ActiveDots30 activeDates={activeDateSet} allDates={last30Dates} />
+      </header>
+
+      {/* 72px Readiness Readout + 8-week sparkline + 2 quiet readouts */}
+      <section className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 pb-6 border-b border-[var(--line)]">
+        <div className="flex items-end gap-4">
+          <div>
+            <span className="font-display text-[72px] font-semibold leading-none text-[var(--text)] tabular-nums">
+              {overallReadinessPct}%
+            </span>
+          </div>
+          <div className="pb-2 space-y-1.5">
+            <div className="text-[14px] text-[var(--muted)]">ready</div>
+            <Sparkline8W values={sparkline8W} />
+          </div>
+        </div>
+
+        <div className="flex items-center gap-6 pb-2">
+          <div>
+            <div className="font-display text-[22px] font-semibold text-[var(--text)] tabular-nums leading-none">
+              {itemsDoneThisWeek}
+            </div>
+            <div className="text-[12px] text-[var(--muted)] mt-1">
+              done this week
+            </div>
+          </div>
+          <div>
+            <div className="font-display text-[22px] font-semibold text-[var(--text)] tabular-nums leading-none">
+              {cardsDueCount}
+            </div>
+            <div className="text-[12px] text-[var(--muted)] mt-1">
+              cards due
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Last week's focus or Sunday prompt */}
       {plan.lastWeekFocus && (
-        <p className="text-sm text-[var(--ink)] border-l-2 border-[var(--primary)] pl-3 measure">
+        <p className="text-[14px] text-[var(--text)] border-l-2 border-[var(--primary)] pl-3 measure">
           This week&apos;s focus: {plan.lastWeekFocus}
         </p>
       )}
 
-      {/* Sunday Weekly Review prompt */}
       {plan.isSunday && (
-        <section className="rounded-[var(--radius-lg)] bg-[var(--surface)] border border-[var(--hairline)] p-4 flex items-center justify-between gap-3">
-          <p className="text-sm text-[var(--ink)]">
-            It is Sunday. Ready for a quick weekly review?
+        <section className="rounded-[var(--radius-lg)] bg-[var(--raised)] border border-[var(--line)] p-4 flex items-center justify-between gap-4">
+          <p className="text-[14px] text-[var(--text)]">
+            It is Sunday. Take two minutes for your weekly review.
           </p>
           <Link
             href="/weekly-review"
-            className="inline-flex items-center justify-center min-h-[44px] px-3 rounded-[var(--radius-md)] bg-[var(--primary)] text-[var(--ink-on-accent)] text-xs font-semibold shrink-0"
+            className="inline-flex items-center justify-center min-h-[44px] px-4 rounded-[var(--radius-sm)] bg-[var(--primary)] text-[var(--ink-on-accent)] text-[14px] font-semibold shrink-0"
           >
             Weekly review
           </Link>
         </section>
       )}
 
-      {/* Planned first step from yesterday */}
-      {plan.plannedFirstItem && (
-        <section className="rounded-[var(--radius-lg)] bg-[var(--surface)] border border-[var(--hairline)] p-4 flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <div className="text-xs text-[var(--ink-muted)]">
-              Your first step
-            </div>
-            <div className="text-base font-medium text-[var(--ink)] truncate">
-              {plan.plannedFirstItem.title}
-            </div>
+      {/* Your First Step Panel */}
+      {firstStep && (
+        <section className="rounded-[var(--radius-lg)] bg-[var(--raised)] border border-[var(--line)] p-6 space-y-4">
+          <div className="text-[12px] text-[var(--muted)]">Your first step</div>
+          <div className="space-y-1">
+            <h2 className="font-display text-[28px] font-semibold text-[var(--text)] leading-tight">
+              {firstStep.title}
+            </h2>
+            <p className="text-[14px] text-[var(--muted)] tabular-nums">
+              {firstStep.topicName}
+              {firstStep.estimatedMinutes
+                ? `, ${firstStep.estimatedMinutes} min`
+                : ""}
+              {firstStep.stoppedAt ? `, stopped at ${firstStep.stoppedAt}` : ""}
+            </p>
           </div>
-          <Button
-            type="button"
-            size="sm"
-            variant="primary"
-            onClick={() => setFocusItem(plan.plannedFirstItem)}
-          >
-            Start
-          </Button>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button
+              type="button"
+              variant="primary"
+              size="lg"
+              onClick={() => setFocusItem(firstStep)}
+            >
+              Start
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="md"
+              onClick={() => handleNotToday(firstStep)}
+            >
+              Not today
+            </Button>
+          </div>
         </section>
       )}
 
-      {/* Time I have today picker */}
-      <div className="space-y-2">
-        <span className="text-xs font-medium text-[var(--ink-muted)]">
-          Time I have today
-        </span>
+      {/* Tier Segmented Control + Time Chips */}
+      <div className="space-y-3">
+        <SegmentedControl
+          ariaLabel="Session tier"
+          value={selectedTier}
+          onChange={setSelectedTier}
+          options={[
+            { value: "floor", label: "Floor", hint: "15 to 20 min" },
+            { value: "standard", label: "Standard", hint: "45 to 60 min" },
+            { value: "stretch", label: "Stretch", hint: "75 to 90 min" },
+          ]}
+        />
+
         <div className="flex flex-wrap items-center gap-2">
           {[20, 45, 90].map((m) => (
             <button
@@ -488,10 +522,10 @@ export function TodaySession({
                 setTimeBudget(m);
                 setCustomTimeOpen(false);
               }}
-              className={`min-h-[44px] px-3 rounded-[var(--radius-sm)] text-xs font-medium tabular-nums border transition-transform active:scale-[0.98] ${
+              className={`min-h-[44px] px-3 rounded-[var(--radius-sm)] text-[14px] tabular-nums border transition-colors ${
                 !customTimeOpen && timeBudget === m
                   ? "border-[var(--primary)] bg-[var(--primary)] text-[var(--ink-on-accent)] font-semibold"
-                  : "border-[var(--hairline)] bg-[var(--surface)] text-[var(--ink-muted)]"
+                  : "border-[var(--line)] bg-[var(--raised)] text-[var(--muted)] hover:text-[var(--text)]"
               }`}
             >
               {m} min
@@ -500,10 +534,10 @@ export function TodaySession({
           <button
             type="button"
             onClick={() => setCustomTimeOpen(true)}
-            className={`min-h-[44px] px-3 rounded-[var(--radius-sm)] text-xs font-medium border transition-transform active:scale-[0.98] ${
+            className={`min-h-[44px] px-3 rounded-[var(--radius-sm)] text-[14px] border transition-colors ${
               customTimeOpen
                 ? "border-[var(--primary)] bg-[var(--primary)] text-[var(--ink-on-accent)] font-semibold"
-                : "border-[var(--hairline)] bg-[var(--surface)] text-[var(--ink-muted)]"
+                : "border-[var(--line)] bg-[var(--raised)] text-[var(--muted)] hover:text-[var(--text)]"
             }`}
           >
             Custom
@@ -515,212 +549,170 @@ export function TodaySession({
               min={10}
               max={300}
               value={timeBudget}
-              onChange={(e) => setTimeBudget(Math.max(10, Number(e.target.value) || 20))}
-              aria-label="Custom minutes today"
-              className="w-20 min-h-[44px] rounded-[var(--radius-sm)] bg-[var(--surface)] border border-[var(--hairline)] px-2 text-xs text-[var(--ink)] tabular-nums"
+              onChange={(e) =>
+                setTimeBudget(Math.max(10, Number(e.target.value) || 20))
+              }
+              aria-label="Custom minutes"
+              className="w-20 min-h-[44px] rounded-[var(--radius-sm)] bg-[var(--raised)] border border-[var(--line)] px-3 text-[15px] text-[var(--text)] tabular-nums"
             />
           )}
         </div>
       </div>
 
-      {countdownLines.length > 0 && (
-        <p className="text-xs text-[var(--ink-muted)] tabular-nums">
-          {countdownLines.join(", ")}
-        </p>
-      )}
-
-      {/* Gentle suggestion when an active topic is finished */}
-      {plan.completedActiveTopic && plan.suggestedNextTopic && (
-        <section className="rounded-[var(--radius-lg)] bg-[var(--surface)] border border-[var(--hairline)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <p className="text-sm text-[var(--ink)] measure">
-            All items in {plan.completedActiveTopic.name} are done. Consider
-            activating {plan.suggestedNextTopic.name} next.
-          </p>
-          <Button
-            type="button"
-            size="sm"
-            variant="secondary"
-            onClick={() =>
-              handleActivateNextTopic(
-                plan.suggestedNextTopic!.id,
-                plan.completedActiveTopic!.id
-              )
-            }
-          >
-            Activate {plan.suggestedNextTopic.name}
-          </Button>
+      {/* Due Revisions & Cards */}
+      {currentRevisions.length > 0 && (
+        <section>
+          <h2 className="text-[17px] font-semibold text-[var(--text)] mb-2">
+            Due for revision
+          </h2>
+          <ItemRevisionReviewer revisions={currentRevisions} />
         </section>
       )}
 
-      {/* Empty items helper when topics exist */}
-      {plan.stretch.items.length === 0 &&
-        plan.standard.revisions.length === 0 &&
-        plan.standard.cards.length === 0 && (
-          <section className="rounded-[var(--radius-lg)] bg-[var(--surface)] border border-[var(--hairline)] p-5 space-y-3">
-            <p className="text-sm text-[var(--ink)] measure">
-              Your topics are ready. Add your first study items on the roadmap
-              so today can schedule them.
-            </p>
-            <Link
-              href="/roadmap"
-              className="inline-flex items-center justify-center min-h-[44px] px-4 rounded-[var(--radius-md)] bg-[var(--primary)] text-[var(--ink-on-accent)] text-sm font-semibold"
-            >
-              Add roadmap items
-            </Link>
-          </section>
-        )}
-
-      {/* Segmented Control for Tiers */}
-      <SegmentedControl
-        ariaLabel="Session tier"
-        value={selectedTier}
-        onChange={setSelectedTier}
-        options={[
-          {
-            value: "floor",
-            label: "Floor",
-            hint: "15 to 20 min",
-          },
-          {
-            value: "standard",
-            label: "Standard",
-            hint: "45 to 60 min",
-          },
-          {
-            value: "stretch",
-            label: "Stretch",
-            hint: "75 to 90 min",
-          },
-        ]}
-      />
-
-      {/* Session List */}
-      <div className="space-y-6">
-        {currentRevisions.length > 0 && (
-          <section>
-            <h2 className="text-base font-semibold text-[var(--ink)] mb-1">
-              Due for revision
-            </h2>
-            <ItemRevisionReviewer revisions={currentRevisions} />
-          </section>
-        )}
-
-        {currentCards.length > 0 && (
-          <section>
-            <div className="flex items-baseline justify-between mb-1">
-              <h2 className="text-base font-semibold text-[var(--ink)]">
-                Recall cards
-              </h2>
-              <Link
-                href="/review"
-                className="text-xs text-[var(--primary-text)] hover:underline min-h-[44px] inline-flex items-center"
-              >
-                Open full review
-              </Link>
-            </div>
-            <CardReviewer
-              cards={currentCards}
-              onCardGraded={() => setCardsReviewedCount((c) => c + 1)}
-            />
-          </section>
-        )}
-
+      {currentCards.length > 0 && (
         <section>
-          <div className="flex items-baseline justify-between mb-1">
-            <h2 className="text-base font-semibold text-[var(--ink)]">
-              Next on your roadmap
+          <div className="flex items-center justify-between mb-2">
+            <h2 className="text-[17px] font-semibold text-[var(--text)]">
+              Recall cards
             </h2>
             <Link
-              href="/roadmap"
-              className="text-xs text-[var(--primary-text)] hover:underline min-h-[44px] inline-flex items-center"
+              href="/review"
+              className="text-[14px] text-[var(--primary-text)] hover:underline min-h-[44px] inline-flex items-center"
             >
-              Edit roadmap
+              Full review
             </Link>
           </div>
+          <CardReviewer
+            cards={currentCards}
+            onCardGraded={() => setCardsReviewedCount((c) => c + 1)}
+          />
+        </section>
+      )}
 
+      {/* 56px Hairline Session List */}
+      <section>
+        <div className="flex items-center justify-between mb-1">
+          <h2 className="text-[17px] font-semibold text-[var(--text)]">
+            Today&apos;s session
+          </h2>
+          <Link
+            href="/roadmap"
+            className="text-[14px] text-[var(--primary-text)] hover:underline min-h-[44px] inline-flex items-center"
+          >
+            Edit roadmap
+          </Link>
+        </div>
+
+        <div className="border-t border-[var(--line)]">
           {currentItems.length === 0 ? (
             <ListRow>
-              <p className="text-sm text-[var(--ink-muted)]">
+              <p className="text-[14px] text-[var(--muted)]">
                 No pending items on your roadmap.
               </p>
             </ListRow>
           ) : (
-            <div>
-              {currentItems.map((item) => (
-                <RoadmapRow
+            currentItems.map((item) => {
+              const Icon = getTypeIcon(item.type);
+              return (
+                <ListRow
                   key={item.id}
-                  item={item}
-                  onFocus={setFocusItem}
-                  onStatus={markItemStatus}
-                  onNotToday={handleNotToday}
-                />
-              ))}
-            </div>
+                  className="flex items-center justify-between gap-3"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setFocusItem(item)}
+                    className="flex items-center gap-3 min-w-0 flex-1 text-left"
+                  >
+                    <Icon
+                      className="w-4 h-4 text-[var(--muted)] shrink-0"
+                      strokeWidth={1.5}
+                    />
+                    <div className="min-w-0">
+                      <div className="text-[15px] font-medium text-[var(--text)] truncate">
+                        {item.title}
+                      </div>
+                      <div className="text-[12px] text-[var(--muted)] truncate">
+                        {item.topicName}
+                        {item.stoppedAt && item.status === "in_progress"
+                          ? `, stopped at ${item.stoppedAt}`
+                          : ""}
+                      </div>
+                    </div>
+                  </button>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    {item.estimatedMinutes && (
+                      <span className="text-[12px] text-[var(--muted)] tabular-nums hidden sm:inline">
+                        {item.estimatedMinutes} min
+                      </span>
+                    )}
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="mastered"
+                      onClick={() => markItemStatus(item, "done")}
+                    >
+                      Done
+                    </Button>
+                  </div>
+                </ListRow>
+              );
+            })
           )}
-        </section>
+        </div>
+      </section>
 
-        {selectedTier === "stretch" && plan.stretch.projectItem && (
-          <section>
-            <h2 className="text-base font-semibold text-[var(--ink)] mb-1">
-              Project block
-            </h2>
-            <RoadmapRow
-              item={plan.stretch.projectItem}
-              onFocus={setFocusItem}
-              onStatus={markItemStatus}
-              onNotToday={handleNotToday}
-            />
-          </section>
+      {/* Log session bar */}
+      <section className="space-y-3 pt-2">
+        <Input
+          type="text"
+          placeholder="Optional session note"
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+        />
+        <Button
+          type="button"
+          variant="primary"
+          size="lg"
+          className="w-full"
+          disabled={completing}
+          onClick={() => completeTier(selectedTier)}
+        >
+          {completing ? "Saving..." : "Log session"}
+        </Button>
+      </section>
+
+      {/* Secondary Quiet Links */}
+      <div className="flex flex-wrap items-center gap-6 pt-2 border-t border-[var(--line)]">
+        {countdownLines.length > 0 && (
+          <span className="text-[12px] text-[var(--muted)] tabular-nums">
+            {countdownLines.join(", ")}
+          </span>
         )}
-
-        {/* Log Session */}
-        <section className="space-y-3 pt-2">
-          <Input
-            type="text"
-            placeholder="Optional session note"
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-          />
-          <Button
-            type="button"
-            variant="primary"
-            className="w-full"
-            disabled={completing}
-            onClick={() => completeTier(selectedTier)}
-          >
-            {completing ? "Saving..." : "Log session"}
-          </Button>
-        </section>
-      </div>
-
-      <div className="pt-2 flex flex-wrap items-center gap-6">
         <button
           type="button"
           onClick={() => setAimlessOpen(true)}
-          className="min-h-[44px] text-sm text-[var(--ink-muted)] hover:text-[var(--ink)] underline-offset-4 hover:underline"
+          className="min-h-[44px] text-[14px] text-[var(--muted)] hover:text-[var(--text)]"
         >
           Rough day
         </button>
-
         <button
           type="button"
           onClick={() => setPlanTomorrowOpen(true)}
-          className="min-h-[44px] text-sm text-[var(--ink-muted)] hover:text-[var(--ink)] underline-offset-4 hover:underline"
+          className="min-h-[44px] text-[14px] text-[var(--muted)] hover:text-[var(--text)]"
         >
           Plan tomorrow
         </button>
-
         <button
           type="button"
           onClick={handleTakeRestDay}
-          className="min-h-[44px] text-sm text-[var(--ink-muted)] hover:text-[var(--ink)] underline-offset-4 hover:underline"
+          className="min-h-[44px] text-[14px] text-[var(--muted)] hover:text-[var(--text)]"
         >
           Take a rest day
         </button>
-
         <Link
           href="/weekly-review"
-          className="min-h-[44px] inline-flex items-center text-sm text-[var(--ink-muted)] hover:text-[var(--ink)] underline-offset-4 hover:underline"
+          className="min-h-[44px] inline-flex items-center text-[14px] text-[var(--muted)] hover:text-[var(--text)]"
         >
           Weekly review
         </Link>
@@ -770,97 +762,5 @@ export function TodaySession({
         cardsReviewed={completionData?.cardsReviewed ?? 0}
       />
     </div>
-  );
-}
-
-function RoadmapRow({
-  item,
-  onFocus,
-  onStatus,
-  onNotToday,
-}: {
-  item: SessionRoadmapItem;
-  onFocus?: (item: SessionRoadmapItem) => void;
-  onStatus: (item: SessionRoadmapItem, status: "in_progress" | "done") => void;
-  onNotToday?: (item: SessionRoadmapItem) => void;
-}) {
-  const metaParts = [
-    item.topicName,
-    item.type,
-    item.estimatedMinutes ? `${item.estimatedMinutes} min` : null,
-  ].filter(Boolean);
-
-  return (
-    <ListRow className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-      <div className="space-y-0.5 min-w-0">
-        {onFocus ? (
-          <button
-            type="button"
-            onClick={() => onFocus(item)}
-            className="text-left text-base font-medium text-[var(--ink)] hover:text-[var(--primary-text)] transition-colors"
-          >
-            {item.title}
-          </button>
-        ) : (
-          <div className="text-base font-medium text-[var(--ink)]">
-            {item.title}
-          </div>
-        )}
-        <div className="text-xs text-[var(--ink-muted)]">
-          {metaParts.join(", ")}
-        </div>
-        {item.stoppedAt && item.status === "in_progress" && (
-          <div className="text-xs text-[var(--ink)]">
-            Stopped at: {item.stoppedAt}
-          </div>
-        )}
-        {item.resourceName && (
-          <div className="text-xs text-[var(--primary-text)] pt-0.5">
-            {item.resourceUrl ? (
-              <a
-                href={item.resourceUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 hover:underline"
-              >
-                {item.resourceName}
-                <ExternalLink className="w-3 h-3" />
-              </a>
-            ) : (
-              <span>{item.resourceName}</span>
-            )}
-          </div>
-        )}
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2 shrink-0">
-        {onNotToday && (
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            onClick={() => onNotToday(item)}
-          >
-            Not today
-          </Button>
-        )}
-        <Button
-          type="button"
-          size="sm"
-          variant={item.status === "in_progress" ? "attention" : "secondary"}
-          onClick={() => onStatus(item, "in_progress")}
-        >
-          {item.status === "in_progress" ? "In progress" : "Start"}
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant="mastered"
-          onClick={() => onStatus(item, "done")}
-        >
-          Mark done
-        </Button>
-      </div>
-    </ListRow>
   );
 }

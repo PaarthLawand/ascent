@@ -12,7 +12,7 @@ type ButtonVariant =
 
 interface ButtonProps extends React.ComponentPropsWithRef<"button"> {
   variant?: ButtonVariant;
-  size?: "sm" | "md";
+  size?: "sm" | "md" | "lg";
 }
 
 export function Button({
@@ -23,28 +23,30 @@ export function Button({
   ...props
 }: ButtonProps) {
   const height =
-    size === "sm"
-      ? "min-h-[44px] px-3 text-xs"
-      : "min-h-[44px] px-4 text-sm";
+    size === "lg"
+      ? "min-h-[48px] px-5 text-[15px]"
+      : size === "sm"
+      ? "min-h-[44px] px-3 text-[14px]"
+      : "min-h-[44px] px-4 text-[15px]";
 
   const styles: Record<ButtonVariant, string> = {
     primary:
-      "bg-[var(--primary)] text-[var(--ink-on-accent)] hover:opacity-90 border border-transparent",
+      "bg-[var(--primary)] text-[var(--ink-on-accent)] font-semibold border border-transparent hover:brightness-105",
     secondary:
-      "bg-[var(--surface)] text-[var(--ink)] border border-[var(--hairline)] hover:bg-[var(--surface-elevated)]",
+      "bg-[var(--raised)] text-[var(--text)] border border-[var(--line)] hover:bg-[var(--raised-2)]",
     ghost:
-      "bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink)] border border-transparent",
+      "bg-transparent text-[var(--muted)] border border-transparent hover:text-[var(--text)] hover:bg-[var(--raised-2)]",
     mastered:
-      "bg-[var(--mastered)] text-[var(--ink-on-accent)] hover:opacity-90 border border-transparent",
+      "bg-[var(--mastered)] text-[var(--ink-on-accent)] font-semibold border border-transparent hover:brightness-105",
     attention:
-      "bg-[var(--attention-soft)] text-[var(--ink)] border border-[var(--attention)] hover:bg-[var(--attention)]/30",
+      "bg-[var(--attention-soft)] text-[var(--text)] border border-[var(--attention)] hover:bg-[var(--attention)]/25",
     highlight:
-      "bg-[var(--highlight)] text-[var(--ink-on-accent)] hover:opacity-90 border border-transparent",
+      "bg-[var(--highlight)] text-[var(--ink-on-accent)] font-semibold border border-transparent hover:brightness-105",
   };
 
   return (
     <button
-      className={`inline-flex items-center justify-center font-medium rounded-[var(--radius-md)] transition-transform active:scale-[0.98] disabled:opacity-50 cursor-pointer ${height} ${styles[variant]} ${className}`}
+      className={`inline-flex items-center justify-center font-medium rounded-[var(--radius-sm)] transition-transform duration-100 active:scale-[0.98] disabled:opacity-45 cursor-pointer ${height} ${styles[variant]} ${className}`}
       {...props}
     >
       {children}
